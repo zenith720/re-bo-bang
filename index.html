@@ -863,7 +863,7 @@ section.mini-sec{margin-top:30px}
 .type-badge.k-show{background:rgba(180,95,10,.94)}
 .type-badge.k-doc{background:rgba(70,76,88,.94)}
 /* 总览分区头：标题 + 电视剧/电影切换 + 完整榜，说明行在下 */
-.home-sec-head{display:flex;align-items:center;gap:8px;min-height:38px;flex-wrap:wrap}
+.home-sec-head{display:flex;align-items:center;gap:8px;min-height:38px;flex-wrap:wrap;margin-bottom:8px}
 .home-sec-head .dot{display:block;width:3px;height:17px;border-radius:2px;flex:0 0 3px}
 .home-sec-head h2{font-size:17px;font-weight:800;letter-spacing:.2px;margin:0;white-space:nowrap}
 .home-sec-head .topn{font-size:11.5px;color:var(--faint);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -914,7 +914,6 @@ section.home-sec:first-of-type{margin-top:16px}
 <main class="wrap" id="main">
   <div class="banner" id="failBanner"></div>
   <div id="view"></div>
-  <footer id="foot"></footer>
 </main>
 
 <button id="toTop" aria-label="回到顶部">↑</button>
@@ -1134,7 +1133,7 @@ function addList(id,title,group,items,opts){
   var maxPop=null;items.forEach(function(it){if(it.popularity&&(!maxPop||it.popularity>maxPop))maxPop=it.popularity;});
   items.forEach(function(it,i){it.rank=i+1;it.listTitle=title;it.listMaxPop=maxPop;
     if(opts.src)it.heatSrc=opts.src;});
-  LISTS[id]={id:id,title:title,group:group,items:items,sub:opts.sub||"",src:opts.src||"",updated:opts.updated||"",color:opts.color||"#2dd4a8",keepOrder:!!opts.keepOrder,emptyNote:opts.emptyNote||""};
+  LISTS[id]={id:id,title:title,group:group,items:items,sub:opts.sub||"",src:opts.src||"",updated:opts.updated||"",color:opts.color||"#2dd4a8",keepOrder:!!opts.keepOrder};
   if(group&&ORDER[group])ORDER[group].push(id);
   return LISTS[id];
 }
@@ -1168,21 +1167,13 @@ function buildData(d){
   addList("iq-show","爱奇艺·综艺",null,qqItems("variety","iq"),{sub:"爱奇艺综艺看点推荐位全量，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
   addList("iq-anime","爱奇艺·动漫",null,qqItems("anime","iq"),{sub:"爱奇艺动漫看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
   addList("yk-tv","优酷·电视剧",null,qqItems("tv","yk"),{sub:"优酷电视剧看点推荐位，按热度从高到低排 · 数据源暂无优酷电影榜（点上方「电影·暂无」看说明）· 混有老剧推荐，看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
-  addList("yk-movie","优酷·电影",null,[],{sub:"数据源暂无优酷电影榜",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color,
-    emptyNote:"数据源暂无优酷电影榜：平台看点源的电影频道只有腾讯（12条）和爱奇艺（46条），没有优酷；骨朵/豆瓣电影榜不带平台字段，硬拆给优酷就是假榜，所以这里不凑数。想看电影热度去「电影热榜」（全平台），优酷的电视剧/综艺/动漫榜都有，点上方切换。"});
   addList("yk-show","优酷·综艺",null,qqItems("variety","yk"),{sub:"优酷综艺看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
   addList("yk-anime","优酷·动漫",null,qqItems("anime","yk"),{sub:"优酷动漫看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
   addList("mgtv-tv","芒果TV·电视剧",null,plain(d.mgtv&&d.mgtv.tv,"芒果TV","剧集"),
     {sub:"芒果TV电视剧热播，按热度从高到低排 · 数据源暂无芒果电影榜（点上方「电影·暂无」看说明）· 含老剧，看卡片年份分辨",src:"芒果TV",updated:d.mgtv&&d.mgtv.last_updated,color:PLAT.mgtv.color});
-  addList("mgtv-movie","芒果TV·电影",null,[],{sub:"数据源暂无芒果电影榜",src:"芒果TV",updated:d.mgtv&&d.mgtv.last_updated,color:PLAT.mgtv.color,
-    emptyNote:"数据源暂无芒果电影榜：芒果TV源只有电视剧和综艺两类，没有电影；骨朵/豆瓣电影榜不带平台字段，硬拆给芒果就是假榜，所以这里不凑数。想看电影热度去「电影热榜」（全平台），芒果的电视剧/综艺榜都有，点上方切换。"});
   addList("mgtv-show","芒果TV·综艺",null,plain(d.mgtv&&d.mgtv.show,"芒果TV","综艺"),
     {sub:"芒果TV综艺热播全量，按热度从高到低排",src:"芒果TV",updated:d.mgtv&&d.mgtv.last_updated,color:PLAT.mgtv.color});
   addList("bili-anime","B站·动漫",null,qqItems("anime","bili"),{sub:"B站动漫/国创看点推荐位，按热度从高到低排 · 数据源只给B站动漫/国创推荐位，没有B站电视剧/电影榜（点上方「电视剧·暂无」看说明）· 看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.bili.color});
-  addList("bili-tv","B站·电视剧",null,[],{sub:"数据源暂无B站电视剧榜",src:"平台看点源",updated:qqUpd,color:PLAT.bili.color,
-    emptyNote:"数据源暂无B站电视剧榜：平台看点源只抓到B站的动漫/国创推荐位（28条），电视剧频道只有爱奇艺/优酷/腾讯，没有B站；骨朵/豆瓣电视剧榜不带平台字段，硬拆给B站就是假榜，所以这里不凑数。B站能看的是动漫榜（点上方「动漫」），国产剧热度看「综合热播」和各平台电视剧榜。"});
-  addList("bili-movie","B站·电影",null,[],{sub:"数据源暂无B站电影榜",src:"平台看点源",updated:qqUpd,color:PLAT.bili.color,
-    emptyNote:"数据源暂无B站电影榜：平台看点源的电影频道只有腾讯和爱奇艺，没有B站；骨朵/豆瓣电影榜不带平台字段，硬拆给B站就是假榜，所以这里不凑数。想看电影热度去「电影热榜」（全平台），B站的动漫榜点上方「动漫」。"});
   addList("douban-tv","豆瓣热榜·电视剧",null,plain(d.douban&&d.douban.tv,"","剧集"),
     {sub:"豆瓣用户近期热门电视剧全量，按热度从高到低排 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#00b51d"});
   addList("douban-cn","豆瓣国产",null,plain(d.douban&&d.douban.tv_domestic,"","剧集"),
@@ -1469,13 +1460,13 @@ function secHead(title,hint,color,moreAction){
     +(hint?'<span class="hint">'+esc(hint)+'</span>':"")
     +(moreAction?'<button class="more" data-goto="'+esc(moreAction)+'">完整榜 ›</button>':"")+'</div>';
 }
-/* 平台 → 各类型独立榜 id；没有的类就是数据源暂无该平台该类型榜，不拿别的类型凑 */
+/* 平台 → 各类型独立榜 id；没有的类不建榜、不显示切换 */
 var KIND_LISTS={
   qq:{tv:"qq-tv",movie:"qq-movie",show:"qq-show",anime:"qq-anime"},
   iq:{tv:"iq-tv",movie:"iq-movie",show:"iq-show",anime:"iq-anime"},
-  yk:{tv:"yk-tv",movie:"yk-movie",show:"yk-show",anime:"yk-anime"},
-  mgtv:{tv:"mgtv-tv",movie:"mgtv-movie",show:"mgtv-show"},
-  bili:{tv:"bili-tv",movie:"bili-movie",anime:"bili-anime"},
+  yk:{tv:"yk-tv",show:"yk-show",anime:"yk-anime"},
+  mgtv:{tv:"mgtv-tv",show:"mgtv-show"},
+  bili:{anime:"bili-anime"},
   netflix:{tv:"netflix-tv",movie:"netflix-movies"},
   hbo:{tv:"hbo-tv",movie:"hbo-movies"},
   disney:{tv:"disney-tv",movie:"disney-movies"},
@@ -1580,7 +1571,6 @@ function miniFreshUpcomingHTML(){
   var upcoming=ratingFilter(((LISTS.upcoming&&LISTS.upcoming.items)||[]).filter(function(it){
     var dd=dayDiff(it.releaseDate);return dd!=null&&dd>=0;
   })).sort(function(a,b){return String(a.releaseDate).localeCompare(String(b.releaseDate));});
-  var noData=!fresh.length&&!upcoming.length;
   function subOf(it){
     var parts=[fmtCnDate(it.releaseDate)+" "+fmtCnWeek(it.releaseDate)];
     if(it.kind)parts.push(it.kind);
@@ -1590,11 +1580,11 @@ function miniFreshUpcomingHTML(){
     var r=ratingOf(it);if(r)parts.push("★"+r.toFixed(1));
     return parts.join(" · ");
   }
-  function block(key,title,color,items,isFresh,emptyText){
+  function block(key,title,color,items,isFresh){
     var open=isFresh?miniState.freshOpen:miniState.upOpen;
     var head='<button class="mini-toggle" data-mini-toggle="'+key+'" aria-expanded="'+open+'">'
       +'<span class="dot" style="background:'+color+'"></span>'
-      +'<span class="tt">'+title+'</span><span class="cnt">'+items.length+' 部</span>'
+      +'<span class="tt">'+title+'</span>'
       +'<span class="act">'+(open?"收起":"展开")+'<span class="chev" aria-hidden="true">⌄</span></span></button>';
     if(!open)return '<div class="mini-block" id="mini-block-'+key+'">'+head+'</div>';
     function rowHTML(it){
@@ -1615,17 +1605,17 @@ function miniFreshUpcomingHTML(){
         +'<span class="chev" aria-hidden="true">⌄</span></button>';
     }
     var body="";
-    if(!items.length)body='<div class="mini-list"><div class="mini-empty">'+emptyText+'</div></div>'+collapseBtn(false);
-    else for(var ci=0;ci<items.length;ci+=10){
+    for(var ci=0;ci<items.length;ci+=10){
       body+='<div class="mini-list">'+items.slice(ci,ci+10).map(rowHTML).join("")+'</div>'
         +collapseBtn(ci+10<items.length);
     }
     return '<div class="mini-block" id="mini-block-'+key+'">'+head+body+'</div>';
   }
+  if(!fresh.length&&!upcoming.length)return "";
   return '<section class="mini-sec" id="home-sec-fresh-upcoming" aria-label="本周新上线与即将开播">'
     +'<div class="mini-box">'
-    +block("fresh","本周新上线","#2dd4a8",fresh,true,noData?"数据这次没拉到，点右上角刷新重试":"近 7 天暂无新上线")
-    +block("upcoming","即将开播","#f5f5f7",upcoming,false,noData?"数据这次没拉到，点右上角刷新重试":"暂无待播剧")
+    +(fresh.length?block("fresh","本周新上线","#2dd4a8",fresh,true):"")
+    +(upcoming.length?block("upcoming","即将开播","#f5f5f7",upcoming,false):"")
     +'</div></section>';
 }
 function renderHome(){
@@ -1641,54 +1631,36 @@ function renderHome(){
     +'<span class="kind-toggle" role="tablist" aria-label="全局电视剧电影切换">'
     +'<button data-home-mode="tv" class="'+(homeMode==="tv"?"on":"")+'" aria-selected="'+(homeMode==="tv")+'">电视剧</button>'
     +'<button data-home-mode="movie" class="'+(homeMode==="movie"?"on":"")+'" aria-selected="'+(homeMode==="movie")+'">电影</button></span>'
-    +'<span class="note">点平台标题旁按钮可单独切该区，名次从 1 重排</span></div>'
-    +(state.rating8?'<div class="list-meta" style="margin:8px 0 0">已开「★ 8分以上」筛选：各区只显示 8 分以上的（可能不足 10 部），名次从 1 重新连续排。关掉上方「★ 8分以上」恢复每区 TOP10。</div>':"");
+    +'</div>';
   /* 固定顺序：综合热播第一→腾讯→爱奇艺→优酷→芒果→B站→豆瓣→Netflix→HBO Max→Disney+
      →国创→日番→电影→综艺；本周/即将折叠在平台后、神作前。平台区带电视剧/电影切换，
      电影电视剧绝不混排；每区 TOP10 横条，卡片严格按名次 1,2,3… 从左到右。 */
   var secs=[
-    {title:"综合热播",list:"guduo-tv",goto:"domestic:guduo-tv",group:"综合",only:"电视剧",
-     hint:"全平台电视剧热度榜 · 含仍在热播的老剧，看卡片年份分辨"},
-    {title:"腾讯视频",base:"qq",gotoView:"domestic",group:"国内平台",color:PLAT.qq.color,
-     hint:"腾讯看点推荐位 · 数据源给腾讯每类只有约12条，比爱奇艺少是源的问题不是漏排 · 混有老剧推荐"},
-    {title:"爱奇艺",base:"iq",gotoView:"domestic",group:"国内平台",color:PLAT.iq.color,
-     hint:"爱奇艺看点推荐位 · 混有老剧推荐（比如狂飙），看年份分辨"},
-    {title:"优酷",base:"yk",gotoView:"domestic",group:"国内平台",color:PLAT.yk.color,
-     hint:"优酷看点推荐位 · 数据源暂无优酷电影榜（电影按钮标「暂无」，点开看说明）· 混有老剧推荐"},
-    {title:"芒果TV",base:"mgtv",gotoView:"domestic",group:"国内平台",color:PLAT.mgtv.color,
-     hint:"芒果TV热播 · 数据源暂无芒果电影榜（电影按钮标「暂无」，点开看说明）· 含老剧，看年份分辨"},
-    {title:"B站",base:"bili",gotoView:"domestic",group:"国内平台",color:PLAT.bili.color,
-     hint:"数据源只给B站动漫/国创推荐位，没有B站电视剧/电影榜（按钮标「暂无」，点开看说明）"},
-    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台",only:"电视剧",
-     hint:"豆瓣用户近期热门电视剧 · 含老剧"},
-    {title:"Netflix",base:"netflix",gotoView:"overseas",group:"海外平台",color:PLAT.netflix.color,
-     hint:"全球观看 TOP10（FlixPatrol）· 含回热老剧"},
-    {title:"HBO Max",base:"hbo",gotoView:"overseas",group:"海外平台",color:PLAT.hbo.color,
-     hint:"全球观看 TOP10（FlixPatrol）· 含回热老剧"},
-    {title:"Disney+",base:"disney",gotoView:"overseas",group:"海外平台",color:PLAT.disney.color,
-     hint:"全球观看 TOP10（FlixPatrol）· 含回热老剧"},
-    {title:"国创动漫",list:"guochuang",goto:"anime:guochuang",group:"动漫",only:"动漫",
-     hint:"国产动画 · 凡人修仙传、仙逆、火旺、牧神记都在这里"},
-    {title:"日番",list:"rifan",goto:"anime:rifan",group:"动漫",only:"动漫",
-     hint:"日本动画热门（Bangumi）· 含经典老番，看年份分辨"},
-    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影",only:"电影",
-     hint:"全平台电影热度榜"},
-    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺",only:"综艺",
-     hint:"综艺热度榜"}
+    {title:"综合热播",list:"guduo-tv",goto:"domestic:guduo-tv",group:"综合",only:"电视剧"},
+    {title:"腾讯视频",base:"qq",gotoView:"domestic",group:"国内平台",color:PLAT.qq.color},
+    {title:"爱奇艺",base:"iq",gotoView:"domestic",group:"国内平台",color:PLAT.iq.color},
+    {title:"优酷",base:"yk",gotoView:"domestic",group:"国内平台",color:PLAT.yk.color},
+    {title:"芒果TV",base:"mgtv",gotoView:"domestic",group:"国内平台",color:PLAT.mgtv.color},
+    {title:"B站",base:"bili",gotoView:"domestic",group:"国内平台",color:PLAT.bili.color},
+    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台",only:"电视剧"},
+    {title:"Netflix",base:"netflix",gotoView:"overseas",group:"海外平台",color:PLAT.netflix.color},
+    {title:"HBO Max",base:"hbo",gotoView:"overseas",group:"海外平台",color:PLAT.hbo.color},
+    {title:"Disney+",base:"disney",gotoView:"overseas",group:"海外平台",color:PLAT.disney.color},
+    {title:"国创动漫",list:"guochuang",goto:"anime:guochuang",group:"动漫",only:"动漫"},
+    {title:"日番",list:"rifan",goto:"anime:rifan",group:"动漫",only:"动漫"},
+    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影",only:"电影"},
+    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺",only:"综艺"}
   ];
   var anchored={};
   secs.forEach(function(sec){
-    var anchor="";
-    if(!anchored[sec.group]){anchored[sec.group]=1;anchor=' data-group-anchor="'+sec.group+'"';}
     var listId,kindCtl="",goto=sec.goto||"";
     if(sec.base){
       var kinds=KIND_LISTS[sec.base];
-      var avail=["tv","movie","anime"].filter(function(k){return kinds[k];});
       function kindHas(k){return kinds[k]&&LISTS[kinds[k]]&&LISTS[kinds[k]].items.length;}
-      function kindNoData(k){return kinds[k]&&LISTS[kinds[k]]&&LISTS[kinds[k]].emptyNote;}
+      var avail=["tv","movie","anime"].filter(kindHas);
+      if(!avail.length)return;
       var cur=homeKind[sec.base];
-      if(!cur||!kinds[cur])cur=kindHas(homeMode)?homeMode
-        :(avail.filter(kindHas)[0]||avail.filter(function(k){return !kindNoData(k);})[0]||avail[0]);
+      if(avail.indexOf(cur)<0)cur=avail.indexOf(homeMode)>=0?homeMode:avail[0];
       homeKind[sec.base]=cur;
       listId=kinds[cur];
       goto=sec.gotoView+":"+sec.base+":"+cur;
@@ -1696,7 +1668,7 @@ function renderHome(){
         kindCtl='<span class="kind-toggle" role="tablist" aria-label="'+esc(sec.title)+'类型切换">'
           +avail.map(function(k){
             return '<button data-home-kind="'+sec.base+':'+k+'" class="'+(cur===k?"on":"")+'" aria-selected="'+(cur===k)+'">'
-              +KIND_LABEL[k]+(kindNoData(k)?"·暂无":"")+'</button>';}).join("")
+              +KIND_LABEL[k]+'</button>';}).join("")
           +'</span>';
       }else{
         kindCtl='<span class="kind-only">'+KIND_LABEL[cur]+'</span>';
@@ -1706,44 +1678,27 @@ function renderHome(){
       kindCtl='<span class="kind-only">'+esc(sec.only)+'</span>';
     }
     var list=LISTS[listId];
-    var color=sec.color||(list?list.color:"#72859c");
+    if(!list||!list.items.length)return;
     /* 最终显示列表：筛选后也按原榜顺序取前 10，渲染时重新连续编号 1,2,3…，绝不跳号缺号 */
-    var items=(list&&list.items.length)
-      ?ratingFilter(list.items).slice().sort(function(a,b){return a.rank-b.rank;}).slice(0,10):[];
-    var total=list?list.items.length:0;
-    var topn="";
-    if(total){
-      if(state.rating8)topn='<span class="topn">8分以上 TOP'+items.length+' · 全榜共'+total+'部</span>';
-      else if(total<10)topn='<span class="topn">共'+total+'部（数据源只有'+total+'部）</span>';
-      else topn='<span class="topn">TOP10 · 共'+total+'部</span>';
-    }
+    var items=ratingFilter(list.items).slice().sort(function(a,b){return a.rank-b.rank;}).slice(0,10);
+    if(!items.length)return;
+    var anchor="";
+    if(!anchored[sec.group]){anchored[sec.group]=1;anchor=' data-group-anchor="'+sec.group+'"';}
+    var color=sec.color||list.color;
     var head='<div class="home-sec-head"><span class="dot" style="background:'+color+'"></span>'
-      +'<h2>'+esc(sec.title)+'</h2>'+kindCtl+topn
-      +'<button class="more" data-goto="'+esc(goto)+'">完整榜 ›</button></div>'
-      +'<div class="sec-hint">'+esc(sec.hint)+'</div>';
-    if(!list||!list.items.length){
-      html+='<section class="home-sec" id="home-sec-'+listId+'"'+anchor+'>'+head
-        +(list&&list.emptyNote
-          ?'<div class="sec-empty">'+esc(list.emptyNote)+'</div>'
-          :'<div class="sec-empty">这一区的数据这次没拉到（网络或数据源问题），分区不会消失。<br>'
-            +'<button data-retry-load>重新拉取</button></div>')
-        +'</section>';
-      return;
-    }
+      +'<h2>'+esc(sec.title)+'</h2>'+kindCtl
+      +'<button class="more" data-goto="'+esc(goto)+'">完整榜 ›</button></div>';
     html+='<section class="home-sec" id="home-sec-'+listId+'"'+anchor+'>'+head
-      +(items.length?'<div class="strip10">'+items.map(function(it,i){
+      +'<div class="strip10">'+items.map(function(it,i){
           return cardHTML(it,{listId:listId,rank:i+1,sub:epStatus(it)});}).join("")+'</div>'
-        :'<div class="sec-empty">这一区暂时没有 8 分以上的，关掉上方「★ 8分以上」看全部 TOP10。</div>')
       +'</section>';
   });
   /* 本周新上线/即将开播折叠区块：各平台榜单全部排完之后、神作专区之前 */
   html+=miniFreshUpcomingHTML();
   var sz=ratingFilter(shenzuoItems());
-  html+='<section class="home-sec" id="home-sec-shenzuo" data-group-anchor="神作">'
+  if(sz.length)html+='<section class="home-sec" id="home-sec-shenzuo" data-group-anchor="神作">'
     +'<div class="home-sec-head"><span class="dot" style="background:#e8e8ec"></span><h2>♛ 神作专区</h2>'
-    +'<span class="kind-only">评分精选</span><span class="topn">'+(state.rating8?"8分以上评分 TOP"+Math.min(10,sz.length):"评分 TOP10")+' · 共'+sz.length+'部</span>'
     +'<button class="more" data-goto="shenzuo">完整榜 ›</button></div>'
-    +'<div class="sec-hint">评分口碑精选（非热度榜）· 名次为评分名次，卡片右下角标类型</div>'
     +'<div class="strip10">'+sz.slice(0,10).map(function(it,i){
         return cardHTML(it,{rank:i+1,badge:it.kind,sub:(it.szTag||it.szSection)});}).join("")
     +'</div></section>';
@@ -1760,29 +1715,17 @@ function emptyHTML(big,small){
   return '<div class="empty"><span class="big">◎</span>'+esc(big)+(small?'<br><span style="font-size:13px">'+esc(small)+'</span>':"")+'</div>';
 }
 function listHTML(list){
-  if(!list||!list.items.length){
-    if(list&&list.emptyNote)return '<div class="sec-empty" style="margin-top:16px;text-align:left;line-height:1.75">'
-      +esc(list.emptyNote)+'</div>';
-    return emptyHTML("这个榜暂时没数据","可能是数据源还没更新，稍后刷新看看");
-  }
+  if(!list||!list.items.length)return emptyHTML("这个榜暂时没数据","");
   var allItems=ratingFilter(list.items).slice().sort(function(a,b){return a.rank-b.rank;});
-  var head='<div class="list-meta">'+esc(list.sub)
-    +(list.src?'<br>数据来源：'+esc(list.src):"")
-    +(list.updated?' · 数据更新于 '+esc(fmtDate(list.updated)):"")
-    +' · 共 '+allItems.length+' 部'+(state.rating8?"（8分以上筛选后，名次从 1 重新连续排）"
-      :(allItems.length<10?"（数据源只有 "+allItems.length+" 部）":"（数据源全量）"))
-    +'<br>按名次 1,2,3… 从左到右、从上到下排，卡片左上角是名次（1金2银3铜，第1最热），右下角是类型（电视剧/电影/动漫/综艺分开不混排）· ✓ 是 Trakt 已看 · 点卡片看详情</div>';
-  if(!allItems.length)return head+emptyHTML("没有 8 分以上的","关掉上方「8分以上」看全部");
+  if(!allItems.length)return emptyHTML("没有 8 分以上的","");
   var shown=Math.min(allItems.length,LIST_SHOWN[list.id]||30);
   var items=allItems.slice(0,shown);
   var podium=items.slice(0,3),rest=items.slice(3);
   /* 显示名次按最终列表位置连续编号：筛选/截取后也不跳号缺号 */
-  var html=head+'<div class="podium">'+podium.map(function(it,i){return cardHTML(it,{listId:list.id,rank:i+1,sub:epStatus(it)});}).join("")+'</div>';
+  var html='<div class="podium" style="margin-top:16px">'+podium.map(function(it,i){return cardHTML(it,{listId:list.id,rank:i+1,sub:epStatus(it)});}).join("")+'</div>';
   if(rest.length)html+='<div class="grid">'+rest.map(function(it,i){return cardHTML(it,{listId:list.id,rank:i+4,sub:epStatus(it)});}).join("")+'</div>';
   if(shown<allItems.length)
-    html+='<button class="more-btn" data-more-list="'+esc(list.id)+'">展开更多（还剩 '+(allItems.length-shown)+' 部，共 '+allItems.length+' 部）</button>';
-  else if(allItems.length>30)
-    html+='<div class="list-meta" style="text-align:center;margin-top:16px">已显示全部 '+allItems.length+' 部</div>';
+    html+='<button class="more-btn" data-more-list="'+esc(list.id)+'">展开更多</button>';
   return html;
 }
 function renderGroup(group){
@@ -1792,26 +1735,24 @@ function renderGroup(group){
   var chips=ids.map(function(id){
     return '<button class="chip'+(sub===id?" on":"")+'" data-chip="'+esc(id)+'">'+esc(entryLabel(id))+'</button>';
   }).join("");
-  var kinds=KIND_LISTS[sub],listId=sub,curTitle;
+  var kinds=KIND_LISTS[sub],listId=sub,curTitle,kindAvail=[];
   if(kinds){
-    if(!kinds[state.kind])state.kind=["tv","movie","show","anime"].filter(function(k){
-      return kinds[k]&&LISTS[kinds[k]]&&LISTS[kinds[k]].items.length;})[0]
-      ||["tv","movie","show","anime"].filter(function(k){
-        return kinds[k]&&!(LISTS[kinds[k]]&&LISTS[kinds[k]].emptyNote);})[0]||"tv";
-    listId=kinds[state.kind];
+    kindAvail=["tv","movie","show","anime"].filter(function(k){
+      return kinds[k]&&LISTS[kinds[k]]&&LISTS[kinds[k]].items.length;});
+    if(kindAvail.indexOf(state.kind)<0)state.kind=kindAvail[0]||"tv";
+    listId=kinds[state.kind]||sub;
     curTitle=entryLabel(sub)+"·"+KIND_LABEL[state.kind];
   }else{
     curTitle=LISTS[sub]?LISTS[sub].title:"榜单";
   }
   var html='<div class="page-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回总览</button><h2 class="page-title">'+esc(curTitle)+'</h2></div>'
     +'<div class="chips" style="margin-top:12px">'+ratingChipHTML()+chips+'</div>';
-  if(kinds){
+  if(kindAvail.length>1){
     /* 电视剧/电影/综艺/动漫分开切换，切换后名次从 1 重排，绝不混排 */
     html+='<div class="toggle" role="tablist" aria-label="类型切换">'
-      +["tv","movie","show","anime"].filter(function(k){return kinds[k];}).map(function(k){
-        var n=(LISTS[kinds[k]]&&LISTS[kinds[k]].items.length)||0;
+      +kindAvail.map(function(k){
         return '<button data-kind="'+k+'" class="'+(state.kind===k?"on":"")+'" aria-selected="'+(state.kind===k)+'">'
-          +KIND_LABEL[k]+(n?" "+n:((LISTS[kinds[k]]&&LISTS[kinds[k]].emptyNote)?"·暂无":""))+'</button>';}).join("")
+          +KIND_LABEL[k]+'</button>';}).join("")
       +'</div>';
   }
   html+=listHTML(LISTS[listId]);
@@ -1832,7 +1773,7 @@ function favCalendarHTML(keys){
     else if(!/^全\d+/.test(it.episodeText||""))unknown.push(it);
   });
   var today=(new Date().getDay()+6)%7;
-  var html='<section style="margin-top:14px">'+secHead("追剧日历","按收藏剧最近更新的星期排 · 今天高亮","#3ddc97")
+  var html='<section style="margin-top:14px">'+secHead("追剧日历","","#3ddc97")
     +'<div class="cal">';
   names.forEach(function(n,i){
     html+='<div class="cal-row'+(i===today?" today":"")+'"><div class="cal-day">'+n+(i===today?" · 今天":"")+'</div><div class="cal-items">'
@@ -1899,8 +1840,7 @@ function renderFav(){
     html+=emptyHTML("还没收藏","在任意榜单点海报右上角的 ☆ 就能收藏，更新到几集会在这里显示");
     viewEl.innerHTML=html;return;
   }
-  html+='<div class="list-meta">共 '+keys.length+' 部 · 有新集的会标出来 · 点 ☆ 取消收藏</div>'
-    +favCalendarHTML(keys)
+  html+=favCalendarHTML(keys)
     +'<div class="share-row"><button data-share-img>生成分享图</button><button data-share-text>复制片单文本</button></div>'
     +'<div class="grid" style="margin-top:16px">';
   html+=keys.map(function(k){
@@ -1923,15 +1863,10 @@ function renderShenzuo(){
     return it.kind==="动漫"||it.kind==="动画电影";
   }
   var allItems=shenzuoItems(),all=ratingFilter(allItems.filter(inKind));
-  var counts={"全部":allItems.length,
-    "剧集":allItems.filter(function(it){return it.kind==="剧集"||it.kind==="综艺";}).length,
-    "电影":allItems.filter(function(it){return it.kind==="电影"||it.kind==="动画电影";}).length,
-    "动漫":allItems.filter(function(it){return it.kind==="动漫"||it.kind==="动画电影";}).length};
   var html='<div class="page-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回总览</button><h2 class="page-title">♛ 神作专区</h2></div>'
-    +'<div class="list-meta">评分口碑精选（不是热度榜）· 按平台/类型分区，平台顺序与全站一致 · 每区按评分排，卡片左上角是区内评分名次，右下角是类型 · 评分来自 Bangumi / IMDb / TVmaze 公开评分并在详情标注 · 共 '+allItems.length+' 部</div>'
     +'<div class="toggle" role="tablist">'
     +["全部","剧集","电影","动漫"].map(function(c){
-      return '<button data-szcat="'+c+'" class="'+(kind===c?"on":"")+'">'+c+" "+counts[c]+'</button>';}).join("")
+      return '<button data-szcat="'+c+'" class="'+(kind===c?"on":"")+'">'+c+'</button>';}).join("")
     +'</div> '+ratingChipHTML();
   var shown=0;
   SZ_SECTIONS.forEach(function(sec){
@@ -1939,7 +1874,7 @@ function renderShenzuo(){
       .sort(function(a,b){return (b.rating||0)-(a.rating||0);});
     if(!items.length)return;
     shown+=items.length;
-    html+='<section class="sz-sec">'+secHead(sec.name,(sec.hint?sec.hint+" · ":"")+items.length+" 部",sec.color)
+    html+='<section class="sz-sec">'+secHead(sec.name,"",sec.color)
       +'<div class="sz-grid">'+items.map(function(it,i){
         return cardHTML(it,{rank:i+1,badge:it.kind,sub:(it.szTag||it.szSection)});
       }).join("")+'</div></section>';
@@ -2270,7 +2205,7 @@ function renderTrakt(){
   var traktEmpty=!d.history.length&&!d.watched.length;
   if(traktEmpty)html+='<div class="trakt-state">暂无记录，去 Hills/SenPlayer 看一集同步后回来刷新。</div>';
   /* 追剧日历 */
-  html+='<section>'+secHead("追剧日历","在追剧的下一集播出时间 · 点剧名在本站搜","#3ddc97");
+  html+='<section>'+secHead("追剧日历","","#3ddc97");
   if(d.calendar&&d.calendar.length){
     var week="";
     d.calendar.forEach(function(x){
@@ -2290,7 +2225,7 @@ function renderTrakt(){
   }else html+='<div class="trakt-state">暂无下一集安排。在追的连载剧更新后，这里显示播出日期。</div>';
   html+='</section>';
   /* 在看进度 */
-  html+='<section>'+secHead("在看进度","按最近观看排 · 共 "+inProg.length+" 部未看完","#2dd4a8");
+  html+='<section>'+secHead("在看进度","","#2dd4a8");
   if(inProg.length){
     html+='<div class="trakt-list">'+inProg.slice(0,30).map(function(w){
       var e=ent(w.key),disp=traktDisplay(e,siteMap);
@@ -2312,7 +2247,7 @@ function renderTrakt(){
   html+='</section>';
   /* 最近观看：同一部剧多集合并成一条（剧名+看到第几集+共几集+最近观看时间），
      点开看各集明细，不再一集一行刷屏；电影保持一条，点开在本站搜 */
-  html+='<section>'+secHead("最近观看","同剧合并 · 点开看各集明细","#4cc3ff");
+  html+='<section>'+secHead("最近观看","","#4cc3ff");
   if(d.history.length){
     var watchedByKey={};
     d.watched.forEach(function(w){watchedByKey[w.key]=w;});
@@ -2384,7 +2319,7 @@ function renderSearch(){
     hits.push(it);
   });
   var GROUPS=[["domestic","国内热播榜","#2dd4a8"],["anime","动漫榜","#fb7299"],
-    ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区（评分口碑精选）","#e8e8ec"]];
+    ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区","#e8e8ec"]];
   function groupOf(it){
     var occ=OCC[keyOf(it)]||[];
     for(var i=0;i<GROUPS.length;i++)
@@ -2398,19 +2333,17 @@ function renderSearch(){
     if(occ.length>3)parts.push("等"+occ.length+"个榜");
     return parts.join(" · ");
   }
-  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回上一页">‹ 返回</button><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>'
-    +'<div class="list-meta">搜索范围：本站全部榜单 + 神作专区共 '+SEARCH_POOL.length+' 部（不是全网资源库）· 找到 '+hits.length+' 部，按来源分组，卡片下方标在哪个榜第几名</div>';
+  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回上一页">‹ 返回</button><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>';
   if(!hits.length){
     html+=emptyHTML("本站榜单里没搜到","可能还没上榜或不在神作专区，去外部站查查：");
   }else{
     GROUPS.forEach(function(gr){
       var items=hits.filter(function(it){return groupOf(it)===gr[0];});
       if(!items.length)return;
-      html+='<section class="search-group">'+secHead(gr[1],items.length+" 部",gr[2])
+      html+='<section class="search-group">'+secHead(gr[1],"",gr[2])
         +'<div class="grid">'+items.slice(0,60).map(function(it){
           return cardHTML(it,{hideRank:true,badge:it.kind||"",sub:occLine(it)});
         }).join("")+'</div>'
-        +(items.length>60?'<div class="list-meta">只显示前60部，缩小关键词看全</div>':"")
         +'</section>';
     });
   }
@@ -2464,7 +2397,7 @@ function rhythm(it){
   var perWeek=n/(days/7);
   if(perWeek<0.3||perWeek>21)return "";
   var txt=perWeek>=6?"约每天更新":("约每周 "+(perWeek>=2?Math.round(perWeek):perWeek.toFixed(1))+" 集");
-  return txt+"（按上线以来已更新集数估算）";
+  return txt;
 }
 var detailDisplayRank=null;
 function openDetail(k,listId,opts){
@@ -2477,8 +2410,8 @@ function openDetail(k,listId,opts){
   var origRank=it.szSection?(it.szRank||it.rank):it.rank;
   var showRank=detailDisplayRank||origRank;
   var origNote=(detailDisplayRank&&origRank&&detailDisplayRank!==origRank)?"（未筛选时第 "+origRank+" 名）":"";
-  if(it.szSection)rows.push(["神作专区","评分口碑精选（非热度榜）· "+esc(it.szSection)+"区评分第 "+showRank+" 名"+origNote]);
-  else if(it.listTitle&&it.rank)rows.push(["热度名次",esc(it.listTitle)+" 第 "+showRank+" 名"+origNote+"（热度名次，第1最热）"]);
+  if(it.szSection)rows.push(["神作专区",esc(it.szSection)+"区评分第 "+showRank+" 名"+origNote]);
+  else if(it.listTitle&&it.rank)rows.push(["热度名次",esc(it.listTitle)+" 第 "+showRank+" 名"+origNote]);
   if(it.kind)rows.push(["类型",esc(it.kind)]);
   if(it.szNote)rows.push(["首播/出品",esc(it.szNote)]);
   else if(plats.length)rows.push(["播出平台",'<span class="plat-tags">'+plats.map(function(p){return "<span>"+esc(p)+"</span>";}).join("")+"</span>"]);
@@ -2491,7 +2424,7 @@ function openDetail(k,listId,opts){
   else if(it.rating)rows.push(["评分",it.rating.toFixed(1)+"（TMDB）"]);
   if(it.popularity){
     var pct=it.listMaxPop?Math.max(4,Math.round(it.popularity/it.listMaxPop*100)):null;
-    rows.push(["热度值",it.popularity.toFixed(1)+"（"+esc(it.heatSrc||"数据源")+"原值，非本站计算）"
+    rows.push(["热度值",it.popularity.toFixed(1)
       +(pct!=null?'<div class="heat-bar"><i style="width:'+pct+'%"></i></div>':"")]);
   }
   if(it.genre)rows.push(["题材",esc(it.genre)]);
@@ -2638,9 +2571,7 @@ viewEl.addEventListener("click",function(e){
     var ck=KIND_LISTS[chip.dataset.chip];
     if(ck&&(!ck[state.kind]||!(LISTS[ck[state.kind]]&&LISTS[ck[state.kind]].items.length))){
       var firstOk=["tv","movie","show","anime"].filter(function(k){
-        return ck[k]&&LISTS[ck[k]]&&LISTS[ck[k]].items.length;})[0]
-        ||["tv","movie","show","anime"].filter(function(k){
-          return ck[k]&&!(LISTS[ck[k]]&&LISTS[ck[k]].emptyNote);})[0];
+        return ck[k]&&LISTS[ck[k]]&&LISTS[ck[k]].items.length;})[0];
       if(firstOk)state.kind=firstOk;
     }
     persistState();render();window.scrollTo({top:0,behavior:"smooth"});commitNav("replace",0);return;}
@@ -2758,7 +2689,6 @@ function loadData(isRefresh){
       banner.classList.add("show");
       $("#retryBtn").addEventListener("click",function(){loadData(true);});
     }else banner.classList.remove("show");
-    $("#foot").innerHTML="平台顺序全站统一：腾讯视频 · 爱奇艺 · 优酷 · 芒果TV · B站 · Netflix · HBO Max · Disney+<br>数据来源：骨朵 · 豆瓣（含待播/国产/美日韩/动画/综艺/纪录片）· 平台看点源（腾讯/爱奇艺/优酷/B站推荐位，含老剧）· 芒果TV · Bangumi · 剧场片单 · FlixPatrol 全球 TOP10<br>热播榜名次=热度名次（第1最热），完整榜显示数据源全量；数据源缺的类（优酷/芒果电影、B站电视剧/电影）标「暂无」不凑假榜，腾讯每类约12条是源给的推荐位数量；神作专区=评分口碑精选（Bangumi / IMDb / TVmaze 公开评分）· 搜索覆盖本站全部榜单+神作 · 收藏保存在本机浏览器";
     render();
     if(isRefresh)toast(failed.length?"已刷新，部分榜单未拉到":"已是最新榜单");
   });

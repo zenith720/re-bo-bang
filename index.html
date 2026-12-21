@@ -875,9 +875,6 @@ section.mini-sec{margin-top:30px}
 .kind-toggle button{padding:5px 13px;min-height:30px;border-radius:999px;font-size:12.5px;font-weight:700;
   color:var(--sub);white-space:nowrap;transition:background .16s ease,color .16s ease}
 .kind-toggle button.on{background:#f5f5f7;color:#0a0a0c}
-.kind-only{display:inline-flex;align-items:center;padding:5px 12px;min-height:32px;border-radius:999px;
-  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);
-  font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap}
 .sec-hint{font-size:11.5px;color:var(--faint);line-height:1.5;margin:1px 0 9px 11px}
 section.home-sec{margin-top:26px}
 section.home-sec:first-of-type{margin-top:16px}
@@ -1636,20 +1633,20 @@ function renderHome(){
      →国创→日番→电影→综艺；本周/即将折叠在平台后、神作前。平台区带电视剧/电影切换，
      电影电视剧绝不混排；每区 TOP10 横条，卡片严格按名次 1,2,3… 从左到右。 */
   var secs=[
-    {title:"综合热播",list:"guduo-tv",goto:"domestic:guduo-tv",group:"综合",only:"电视剧"},
+    {title:"综合热播",list:"guduo-tv",goto:"domestic:guduo-tv",group:"综合"},
     {title:"腾讯视频",base:"qq",gotoView:"domestic",group:"国内平台",color:PLAT.qq.color},
     {title:"爱奇艺",base:"iq",gotoView:"domestic",group:"国内平台",color:PLAT.iq.color},
     {title:"优酷",base:"yk",gotoView:"domestic",group:"国内平台",color:PLAT.yk.color},
     {title:"芒果TV",base:"mgtv",gotoView:"domestic",group:"国内平台",color:PLAT.mgtv.color},
     {title:"B站",base:"bili",gotoView:"domestic",group:"国内平台",color:PLAT.bili.color},
-    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台",only:"电视剧"},
+    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台"},
     {title:"Netflix",base:"netflix",gotoView:"overseas",group:"海外平台",color:PLAT.netflix.color},
     {title:"HBO Max",base:"hbo",gotoView:"overseas",group:"海外平台",color:PLAT.hbo.color},
     {title:"Disney+",base:"disney",gotoView:"overseas",group:"海外平台",color:PLAT.disney.color},
-    {title:"国创动漫",list:"guochuang",goto:"anime:guochuang",group:"动漫",only:"动漫"},
-    {title:"日番",list:"rifan",goto:"anime:rifan",group:"动漫",only:"动漫"},
-    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影",only:"电影"},
-    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺",only:"综艺"}
+    {title:"国创动漫",list:"guochuang",goto:"anime:guochuang",group:"动漫"},
+    {title:"日番",list:"rifan",goto:"anime:rifan",group:"动漫"},
+    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影"},
+    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺"}
   ];
   var anchored={};
   secs.forEach(function(sec){
@@ -1664,18 +1661,17 @@ function renderHome(){
       homeKind[sec.base]=cur;
       listId=kinds[cur];
       goto=sec.gotoView+":"+sec.base+":"+cur;
+      /* 只有真有两类以上的平台区才显示切换；单类分区（B站动漫、芒果电视剧等）不挂多余选项 */
       if(avail.length>1){
         kindCtl='<span class="kind-toggle" role="tablist" aria-label="'+esc(sec.title)+'类型切换">'
           +avail.map(function(k){
             return '<button data-home-kind="'+sec.base+':'+k+'" class="'+(cur===k?"on":"")+'" aria-selected="'+(cur===k)+'">'
               +KIND_LABEL[k]+'</button>';}).join("")
           +'</span>';
-      }else{
-        kindCtl='<span class="kind-only">'+KIND_LABEL[cur]+'</span>';
       }
     }else{
+      /* 电影热榜/综艺热榜/国创/日番/综合/豆瓣本身就是单类，标题已说明，不再多一个类型选项 */
       listId=sec.list;
-      kindCtl='<span class="kind-only">'+esc(sec.only)+'</span>';
     }
     var list=LISTS[listId];
     if(!list||!list.items.length)return;

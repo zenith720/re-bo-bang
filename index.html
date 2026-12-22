@@ -1146,6 +1146,13 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
    面板毛玻璃去掉（长列表滚动时整块 blur 重绘贵），底色已有渐变补偿 */
 .mini-row{content-visibility:auto;contain-intrinsic-size:auto 56px}
 .mini-box{backdrop-filter:none;-webkit-backdrop-filter:none}
+/* 详情顶部背景：有 backdrop 横图用横图；没有时用海报放大模糊垫底，
+   不再一大块空白黑。海报复用详情海报同一 w342 地址（多半已缓存，不多下载），
+   只模糊顶部 190px 一张图，scale 放大藏住模糊边缘，纯黑渐变衔接到正文。 */
+.backdrop{overflow:hidden;background:radial-gradient(120% 140% at 50% 0%,#262626 0%,#0a0a0a 72%)}
+.backdrop img{display:block;object-position:center 28%}
+.backdrop-poster img{filter:blur(28px) saturate(1.3) brightness(.7);transform:scale(1.4)}
+.backdrop::after{background:linear-gradient(180deg,rgba(0,0,0,.06) 0%,rgba(0,0,0,.3) 48%,var(--bg2) 97%);pointer-events:none}
 </style>
 </head>
 <body>
@@ -3119,8 +3126,17 @@ function openDetail(k,listId,opts){
   if(it.region)rows.push(["地区",esc(it.region)]);
   if(it.origTitle)rows.push(["原名",esc(it.origTitle)]);
   var meta=[it.releaseDate?fmtDate(it.releaseDate).slice(0,4):"",it.genre,epTextNorm(it.episodeText)].filter(Boolean).join(" · ");
+  /* 顶部背景：优先 backdrop 横图，缺失（或横图加载失败）时退回海报模糊垫底 */
+  var bdPoster=it.posterPath?posterUrl(it.posterPath):"";
+  var bdSrc=it.backdropPath?posterUrl(it.backdropPath,"w780"):bdPoster;
+  var bdFallback=(it.backdropPath&&bdPoster)?bdPoster:"";
+  var bdHTML='<div class="backdrop'+(it.backdropPath?"":" backdrop-poster")+'">'
+    +(bdSrc?'<img referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(bdSrc)+'"'
+      +(bdFallback?' data-fb="'+esc(bdFallback)+'"':"")
+      +' onerror="if(this.dataset.fb){this.src=this.dataset.fb;delete this.dataset.fb;this.parentNode.classList.add(\'backdrop-poster\')}else{this.remove()}">':"")
+    +'</div>';
   sheet.innerHTML='<div class="sheet-bar"><button class="sheet-back" data-sheet-back aria-label="返回上一页">‹ 返回</button><i></i><button class="sheet-close" data-sheet-close aria-label="关闭详情">✕</button></div>'
-    +'<div class="backdrop">'+(it.backdropPath?'<img referrerpolicy="no-referrer" alt="" src="'+esc(posterUrl(it.backdropPath,"w780"))+'" onerror="this.remove()">':"")+'</div>'
+    +bdHTML
     +'<div class="sheet-body"><div class="sheet-top">'
     +'<div class="poster"><div class="noimg">'+esc(it.title)+'</div>'
     +(it.posterPath?'<img referrerpolicy="no-referrer" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")+'</div>'

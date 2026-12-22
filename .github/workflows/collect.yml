@@ -24,6 +24,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 安装依赖
+        run: pip install requests
+
       - name: 采集（榜单每类封顶30条 + 搜索索引每类数百条）
         env:
           # 可选：在仓库 Settings → Secrets and variables → Actions 里加 TMDB_API_KEY

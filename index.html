@@ -1164,14 +1164,33 @@ function buildData(d){
   var ownLists=(d.own&&d.own.lists)||{}, ownUpd=d.own&&d.own.updatedAt;
   /* 平台热度榜：优先自有采集 data/platform-rank.json（每类封顶 30 条，平台返回顺序原样，
      keepOrder 不按 TMDB popularity 重排）；自有数据缺失的类回退看点源，同样封顶 30、保序。 */
+  /* 年份互补：自有榜与看点源按标题对齐，哪边缺 year/releaseDate 就从另一边补，
+     避免某一源缺年份时卡片显示「—」（优酷看点源不带年份，曾因此全区无年份） */
+  function enrichYear(items,donors){
+    var byTitle={};
+    (donors||[]).forEach(function(x){
+      var t=x&&(x.title||x.displayTitle||x.tmdbTitle);
+      if(t&&(x.year||x.releaseDate))byTitle[t]=x;});
+    items.forEach(function(it){
+      if(it.year||it.releaseDate)return;
+      var d=byTitle[it.title]||byTitle[it.origTitle];
+      if(!d)return;
+      if(d.year&&/^\d{4}$/.test(String(d.year)))it.year=String(d.year);
+      if(d.releaseDate)it.releaseDate=d.releaseDate;
+      else if(it.year)it.releaseDate=it.year+"-01-01";
+    });
+    return items;
+  }
   function platList(id,title,src,kind,fallback){
     var raw=ownLists[id]||[];
+    var fb=(fallback||[]).slice(0,30);
     var items=raw.length?raw.slice(0,30).map(function(x){
         var it=norm(x,PLAT[src].name,CH_KIND[kind]||KIND_LABEL[kind]);
         notePlatform(it,PLAT[src].name);
         (x.alsoOn||[]).forEach(function(o){if(PLAT[o])notePlatform(it,PLAT[o].name);});
         return it;})
-      :(fallback||[]).slice(0,30);
+      :enrichYear(fb,raw);
+    if(raw.length)enrichYear(items,fb);
     addList(id,title,null,items,{sub:title,src:raw.length?"平台热度榜":"平台看点源",
       updated:raw.length?ownUpd:qqUpd,color:PLAT[src].color,keepOrder:true});
   }
@@ -2798,9 +2817,15 @@ function fetchJSON(path,own){
       if(timer)clearTimeout(timer);throw e;
     });
   }
-  /* 多个源并行竞速，谁先回来用谁；任一源卡住都不会拖住整页 */
-  var urls=own?[path+bust,OWN_CDN+path+bust,OWN_RAW+path]
-              :[CDN+path+bust,RAW+path];
+  /* 自有数据同源优先顺序拉取：jsDelivr/raw 可能缓存旧版 platform-rank，
+     竞速时旧数据先回来会盖掉刚上传的新数据（优酷年份曾因此没体现）；
+     同源失败才切 CDN/raw。其他源仍并行竞速。 */
+  if(own){
+    return [path+bust,OWN_CDN+path+bust,OWN_RAW+path].reduce(function(p,u){
+      return p.catch(function(){return tryFetch(u);});
+    },Promise.reject(new Error("init")));
+  }
+  var urls=[CDN+path+bust,RAW+path];
   if(window.Promise&&Promise.any){
     return Promise.any(urls.map(tryFetch));
   }

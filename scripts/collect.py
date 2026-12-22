@@ -775,6 +775,19 @@ def main():
                 print(f"[rank] {list_id} FAILED: {err}")
                 continue
             items = enrich_tmdb(items)
+            # 年份防回退：本次采集某条目没拿到年份（如优酷年份反查在
+            # Actions 环境失败）时，按标题从上次榜单补 year/releaseDate，
+            # 不把已有年份冲成空导致页面显示「—」
+            old_by_title = {x.get("title"): x for x in (lists.get(list_id) or [])
+                            if x.get("year") or x.get("releaseDate")}
+            for it in items:
+                if it.get("year") or it.get("releaseDate"):
+                    continue
+                prev = old_by_title.get(it.get("title"))
+                if prev:
+                    it["year"] = prev.get("year") or ""
+                    it["releaseDate"] = prev.get("releaseDate") or (
+                        it["year"] + "-01-01" if it["year"] else "")
             for i, it in enumerate(items, 1):
                 it["rank"] = i
             lists[list_id] = items

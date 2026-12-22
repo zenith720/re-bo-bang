@@ -1,0 +1,669 @@
+#!/usr/bin/env python3
+"""热播榜数据采集：各平台真热度榜（每类封顶 30 条）+ 大搜索索引（片库索引，每类数百条）。
+
+排序铁律：
+- 榜单保留平台返回顺序原样输出，绝不按播放量/评分/TMDB popularity 二次重排。
+- B站用 pgc/web/rank/list（近 3 天热度，带 rank 名次，校验 rank 升序）。
+- 芒果用片库 sort=c2（最热；c1 是最新）。
+- 腾讯/爱奇艺/优酷用频道/片库默认顺序（平台热度序，无热度数值可校验）。
+
+产出（相对仓库根目录）：
+- data/platform-rank.json  各平台每类热度榜，封顶 30 条
+- data/search-index.json   搜索索引：各平台片库索引合并去重，标明播出平台
+
+可选环境变量：
+- TMDB_API_KEY  有则给榜单条目匹配 TMDB（海报/评分/简介）；没有也能跑，用平台海报。
+- RANK_CAP      榜单每类条数上限，默认 30
+- INDEX_PER_CAT 搜索索引每平台每类目标条数，默认 300（B站 500）
+- INDEX_MIN_YEAR 搜索索引只保留该年份及以后首播/上映的作品，默认 2020；
+  年份缺失且从标题/集数文案也判断不了的条目剔除（宁缺毋滥，不混老片）。
+  热度榜与神作专区不受此过滤影响。
+- ONLY          只跑指定平台，逗号分隔：qq,iq,yk,mgtv,bili
+"""
+import hashlib
+import json
+import os
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+BEIJING = timezone(timedelta(hours=8))
+ROOT = Path(__file__).resolve().parent.parent
+RANK_CAP = int(os.environ.get("RANK_CAP", "30"))
+INDEX_PER_CAT = int(os.environ.get("INDEX_PER_CAT", "300"))
+INDEX_MIN_YEAR = int(os.environ.get("INDEX_MIN_YEAR", "2020"))
+TMDB_KEY = os.environ.get("TMDB_API_KEY", "").strip()
+ONLY = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+
+UA_PC = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+         "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+UA_MAC = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+UA_IQ = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+         "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
+
+KIND_LABEL = {"tv": "剧集", "movie": "电影", "show": "综艺", "anime": "动漫",
+              "doc": "纪录片", "fanju": "动漫"}
+MEDIA_TYPE = {"tv": "tv", "movie": "movie", "show": "tv", "anime": "tv",
+              "doc": "tv", "fanju": "tv"}
+
+
+def http_json(url, headers=None, data=None, timeout=45, retries=2):
+    last = None
+    for attempt in range(retries + 1):
+        try:
+            req = Request(url, data=data, headers=headers or {"User-Agent": UA_PC},
+                          method="POST" if data else "GET")
+            with urlopen(req, timeout=timeout) as resp:
+                return json.load(resp), resp.headers
+        except Exception as err:  # noqa: BLE001
+            last = err
+            if attempt < retries:
+                time.sleep(2 * (attempt + 1))
+    raise last
+
+
+def clean_title(value):
+    return str(value or "").replace("·更新", "").strip()
+
+
+def clean_year(*values):
+    for value in values:
+        text = str(value or "")
+        if len(text) >= 4 and text[:4].isdigit() and 1900 < int(text[:4]) < 2100:
+            return text[:4]
+    return ""
+
+
+def https_url(url):
+    url = str(url or "").strip()
+    if url.startswith("//"):
+        return "https:" + url
+    if url.startswith("http://"):
+        return "https://" + url[7:]
+    return url
+
+
+def make_item(source, cid, title, kind, poster="", backdrop="", teaser="",
+              year="", genre="", area="", episode="", rating=None, desc=""):
+    title = clean_title(title)
+    if not title:
+        return None
+    return {
+        "source": source, "cid": str(cid or (source + title)), "title": title,
+        "displayTitle": title, "teaser": str(teaser or "").strip(),
+        "year": year, "genre": str(genre or "").strip(), "area": str(area or "").strip(),
+        "episodeText": str(episode or "").strip(), "tags": [],
+        "mediaType": MEDIA_TYPE[kind], "posterPath": https_url(poster),
+        "backdropPath": https_url(backdrop),
+        "releaseDate": (year + "-01-01") if year else "",
+        "lastUpdateDate": "", "rating": rating, "description": str(desc or "").strip(),
+        "kind": KIND_LABEL[kind],
+    }
+
+
+def dedupe_keep_order(items):
+    seen, out = set(), []
+    for it in items:
+        if not it:
+            continue
+        key = (it["cid"], it["title"])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(it)
+    return out
+
+
+def infer_year(*texts):
+    """年份字段缺失时从标题/集数文案里推断（如「2025中秋奇妙游」「更新至2025…期」）。"""
+    for text in texts:
+        m = re.search(r"(?:19|20)\d\d", str(text or ""))
+        if m:
+            return m.group(0)
+    return ""
+
+
+def index_year_ok(year, *texts):
+    """搜索索引年份门槛：>= INDEX_MIN_YEAR 才保留；判断不了年份的剔除。"""
+    y = clean_year(year) or infer_year(*texts)
+    return y if y and int(y) >= INDEX_MIN_YEAR else ""
+
+
+# ---------------------------------------------------------------- 腾讯视频
+QQ_API = ("https://pbaccess.video.qq.com/trpc.multi_vector_layout.mvl_controller"
+          ".MVLPageHTTPService/getMVLPage?&vversion_platform=18")
+QQ_HEADERS = {"Content-Type": "application/json", "Origin": "https://v.qq.com",
+              "Referer": "https://v.qq.com/tv-series-list/v-index.html",
+              "User-Agent": UA_MAC}
+QQ_CHANNELS = {"tv": "100113", "movie": "100173", "show": "100109", "anime": "100119"}
+
+
+def qq_page(channel_id, ctx):
+    payload = {
+        "page_params": {"page_type": "operation", "page_id": "channel_list",
+                        "channel_id": channel_id, "filter_params": ""},
+        "page_bypass_params": {"params": {"platform_id": "2", "caller_id": "3000010",
+                                          "data_mode": "default", "user_mode": "default",
+                                          "specified_strategy": ""},
+                               "scene": "operation"},
+        "page_context": ctx or {},
+    }
+    body, _ = http_json(QQ_API, QQ_HEADERS,
+                        data=json.dumps(payload).encode("utf-8"), timeout=60)
+    data = body.get("data") or {}
+    items = []
+    for mod in (data.get("modules") or {}).values():
+        for card in mod.get("cards") or []:
+            poster = (card.get("children_list") or {}).get("poster_card")
+            if poster:
+                raw = poster.get("cards") or poster
+                if isinstance(raw, list) and raw:
+                    items = [i.get("params") or {} for i in raw]
+                    break
+        if items:
+            break
+    return items, data.get("page_context"), bool(data.get("has_next_page"))
+
+
+def parse_qq(p, kind):
+    teaser = str(p.get("second_title") or p.get("actor_info_core_details") or "").strip()
+    return make_item("qq", p.get("cid"), p.get("title"), kind,
+                     poster=p.get("new_pic_vt"), backdrop=p.get("new_pic_hz"),
+                     teaser=teaser, year=clean_year(p.get("year"), p.get("publish_date")),
+                     genre=p.get("main_genre"), area=p.get("area_name"),
+                     episode=p.get("timelong"))
+
+
+def collect_qq(kind, target):
+    ctx, out = None, []
+    while len(out) < target:
+        raw, ctx, has_next = qq_page(QQ_CHANNELS[kind], ctx)
+        if not raw:
+            break
+        out.extend(parse_qq(p, kind) for p in raw)
+        out = dedupe_keep_order(out)
+        if not has_next:
+            break
+    return out[:target]
+
+
+# ---------------------------------------------------------------- 爱奇艺
+IQ_API = "https://pub.m.iqiyi.com/h5/main/recVideos/lib/"
+IQ_CHANNELS = {"tv": 2, "movie": 1, "show": 6, "anime": 4}
+
+
+def parse_iq(v, kind):
+    kvs = v.get("kvs") or {}
+    teaser = str(v.get("desc") or kvs.get("featureSubTitle") or "").strip()
+    aid = str(v.get("albumId") or v.get("qipuId") or "").strip()
+    poster = v.get("albumImageUrl") or v.get("qualityImageUrl") or v.get("imageUrl") or ""
+    return make_item("iq", "iq" + aid, v.get("albumName") or v.get("shortTitle"), kind,
+                     poster=poster, backdrop=v.get("imageUrl"), teaser=teaser,
+                     year=clean_year(v.get("year"), v.get("period")),
+                     episode=v.get("lowerRightCorner"))
+
+
+def collect_iq(kind, target):
+    out, page = [], 1
+    while len(out) < target and page <= 60:
+        query = {"page_id": page, "mode": 11, "channel_id": IQ_CHANNELS[kind],
+                 "ret_num": 21, "pos": 1, "type": "list", "post": "list",
+                 "from": "mobile_videolib", "is_unified_interface": 1,
+                 "version": "1.0.0", "play_platform": "H5_QIYI"}
+        body, _ = http_json(IQ_API + "?" + urlencode(query),
+                            {"User-Agent": UA_IQ, "Referer": "https://m.iqiyi.com/",
+                             "Accept": "application/json"})
+        videos = ((body.get("data") or {}).get("videos") or [])
+        if not videos:
+            break
+        out.extend(parse_iq(v, kind) for v in videos)
+        out = dedupe_keep_order(out)
+        page += 1
+    return out[:target]
+
+
+# ---------------------------------------------------------------- 优酷
+YK_APP = "24679788"
+YK_API = "mtop.youku.columbus.home.query"
+YK_SYS = json.dumps({
+    "device": "pcweb", "os": "pcweb", "ver": "1.0.0.0", "userAgent": UA_PC,
+    "guid": "1590141704165YXe", "appPackageKey": "com.youku.pcweb", "young": 0,
+    "brand": "", "network": "", "ouid": "", "idfa": "", "scale": "", "operator": "",
+    "resolution": "", "pid": "36370125020498", "appkey": YK_APP, "childGender": 0,
+    "disableUserRec": "0"}, separators=(",", ":"))
+YK_CATEGORY = {"tv": "电视剧", "movie": "电影", "show": "综艺", "anime": "动漫"}
+_yk_token = {"tk": "", "ck": ""}
+
+
+def yk_raw(data):
+    ts = str(int(time.time() * 1000))
+    sign = hashlib.md5((_yk_token["tk"] + "&" + ts + "&" + YK_APP + "&" + data).encode()).hexdigest()
+    query = urlencode({"jsv": "2.6.1", "appKey": YK_APP, "t": ts, "sign": sign,
+                       "api": YK_API, "v": "1.0", "dataType": "json",
+                       "type": "originaljson", "data": data})
+    req = Request(f"https://acs.youku.com/h5/{YK_API}/1.0/?{query}",
+                  headers={"User-Agent": UA_PC, "Referer": "https://www.youku.com/ku/webtv",
+                           "Cookie": _yk_token["ck"]})
+    with urlopen(req, timeout=45) as resp:
+        set_cookie = "; ".join(resp.headers.get_all("Set-Cookie") or [])
+        body = json.load(resp)
+    match = re.search(r"_m_h5_tk=([^;,]+)", set_cookie)
+    if match:
+        _yk_token["tk"] = match.group(1).split("_")[0]
+        enc = re.search(r"_m_h5_tk_enc=([^;,]+)", set_cookie)
+        _yk_token["ck"] = f"_m_h5_tk={match.group(1)}; _m_h5_tk_enc={enc.group(1) if enc else ''}"
+    return body
+
+
+def yk_call(data):
+    if not _yk_token["tk"]:
+        try:
+            yk_raw(data)
+        except Exception:  # noqa: BLE001
+            pass
+    body = yk_raw(data)
+    ret = (body or {}).get("ret") or []
+    if ret and "TOKEN" in str(ret[0]):
+        body = yk_raw(data)
+    return body
+
+
+def yk_nodes(node, out):
+    if isinstance(node, list):
+        for item in node:
+            yk_nodes(item, out)
+        return
+    if not isinstance(node, dict):
+        return
+    data = node.get("data")
+    if isinstance(data, dict) and data.get("title") and data.get("action") \
+            and (data.get("img") or data.get("hImg")):
+        out.append(data)
+    for key, value in node.items():
+        if key in ("action", "trackShow", "report"):
+            continue
+        yk_nodes(value, out)
+
+
+def parse_yk(d, kind):
+    tags = [t.get("text", {}).get("title") for t in (d.get("tags") or [])
+            if isinstance(t, dict)]
+    tags = [t for t in tags if t]
+    genre = next((t for t in reversed(tags) if " · " in t), "")
+    episode = next((t for t in tags if t.startswith("更新至") or t.endswith("集全")
+                    or t.endswith("期全")), "")
+    return make_item("yk", "yk" + str(d.get("title")), d.get("title"), kind,
+                     poster=d.get("img") or d.get("hImg"), backdrop=d.get("hImg"),
+                     teaser=genre, genre=genre.split(" · ")[0] if genre else "",
+                     area="中国内地", episode=episode)
+
+
+def collect_yk(kind, target):
+    category = YK_CATEGORY[kind]
+    out, page = [], 1
+    while len(out) < target and page <= 40:
+        inner = {"utdid": "FE1oI9Z/92QCAWeOjJcxfUHN", "gray": "0", "pageNo": page,
+                 "debug": 0, "bizKey": "kuflix_pc_home",
+                 "appPackageKey": "com.youku.pcweb", "showNodeList": 1,
+                 "reqSubNode": 1, "nodeKey": "ALL", "ip": "127.0.0.1",
+                 "bizContext": json.dumps(
+                     {"filterParam": "type:" + category + "|mainArea:中国内地",
+                      "category": category, "optionRefresh": 1}, separators=(",", ":"))}
+        payload = json.dumps({"ms_codes": "2019061000",
+                              "params": json.dumps(inner, ensure_ascii=False),
+                              "system_info": YK_SYS}, ensure_ascii=False)
+        body = yk_call(payload)
+        nodes = []
+        yk_nodes(body, nodes)
+        if not nodes:
+            break
+        before = len(out)
+        out.extend(parse_yk(d, kind) for d in nodes)
+        out = dedupe_keep_order(out)
+        if len(out) == before:
+            break
+        page += 1
+    return out[:target]
+
+
+# ---------------------------------------------------------------- 芒果TV
+MG_API = "https://pianku.api.mgtv.com/rider/list/pcweb/v3"
+MG_CHANNELS = {"tv": 2, "movie": 3, "show": 1, "anime": 50, "doc": 51}
+
+
+def parse_mg(d, kind):
+    score = None
+    try:
+        score = float(d.get("zhihuScore") or 0) or None
+    except (TypeError, ValueError):
+        score = None
+    kinds = d.get("kind") or []
+    return make_item("mgtv", "mg" + str(d.get("clipId") or d.get("title")),
+                     d.get("title"), kind,
+                     poster=d.get("imgV") or d.get("img"), backdrop=d.get("imgUrlH") or d.get("img"),
+                     teaser=d.get("subtitle"), year=clean_year(d.get("year")),
+                     genre=kinds[0] if kinds else "", episode=d.get("updateInfo"),
+                     rating=score, desc=d.get("story"))
+
+
+def collect_mg(kind, target):
+    out, page = [], 1
+    while len(out) < target and page <= 40:
+        # sort=c2 为「最热」，c1 为「最新」——榜单与索引都用 c2
+        query = {"allowedpn": 1, "platform": "pcweb", "channelId": MG_CHANNELS[kind],
+                 "pn": page, "pc": 50, "kind": "a1", "area": "a1",
+                 "year": "all", "sort": "c2"}
+        body, _ = http_json(MG_API + "?" + urlencode(query),
+                            {"User-Agent": UA_PC, "Referer": "https://www.mgtv.com/"})
+        docs = ((body.get("data") or {}).get("hitDocs") or [])
+        if not docs:
+            break
+        out.extend(parse_mg(d, kind) for d in docs)
+        out = dedupe_keep_order(out)
+        page += 1
+    return out[:target]
+
+
+# ---------------------------------------------------------------- B站
+BILI_HEADERS = {"User-Agent": UA_PC, "Referer": "https://www.bilibili.com/"}
+BILI_RANK_TYPES = {"tv": 5, "movie": 2, "show": 7, "doc": 3, "anime": 4, "fanju": 1}
+BILI_INDEX_TYPES = {"tv": 5, "movie": 2, "show": 7, "doc": 3, "anime": 4, "fanju": 1}
+
+
+def bili_get(path, params):
+    body, _ = http_json("https://api.bilibili.com" + path + "?" + urlencode(params),
+                        BILI_HEADERS)
+    if body.get("code") != 0:
+        raise RuntimeError(f"bilibili {path}: {body.get('code')} {body.get('message')}")
+    return body.get("result") or body.get("data") or {}
+
+
+def parse_bili_rank(item, kind):
+    rating = None
+    m = re.match(r"([\d.]+)分", str(item.get("rating") or ""))
+    if m:
+        rating = float(m.group(1))
+    episode = str((item.get("new_ep") or {}).get("index_show") or "")
+    return make_item("bili", "bili" + str(item.get("season_id")), item.get("title"),
+                     kind, poster=item.get("cover"),
+                     backdrop=item.get("ss_horizontal_cover"),
+                     year=clean_year(episode), episode=episode, rating=rating)
+
+
+def collect_bili_rank(kind, target):
+    rows = bili_get("/pgc/web/rank/list",
+                    {"day": 3, "season_type": BILI_RANK_TYPES[kind]}).get("list") or []
+    ranks = [r.get("rank") for r in rows if isinstance(r.get("rank"), int)]
+    if ranks != sorted(ranks):
+        raise RuntimeError(f"bilibili {kind} rank 字段非升序，拒绝输出以免乱序")
+    return dedupe_keep_order([parse_bili_rank(r, kind) for r in rows])[:target]
+
+
+def parse_bili_index(item, kind, year=""):
+    score = item.get("score")
+    rating = float(score) if isinstance(score, (int, float)) and score > 0 else None
+    return make_item("bili", "bili" + str(item.get("season_id")), item.get("title"),
+                     kind, poster=item.get("cover"), teaser=item.get("subTitle"),
+                     year=year or clean_year(item.get("index_show")),
+                     episode=item.get("index_show"), rating=rating)
+
+
+# B站片库条目本身不带年份字段，只能靠年份筛选逐年抓并标注年份：
+# 电视剧/电影/纪录片用 release_date 区间，国创/番剧用 year 区间；
+# 综艺没有年份筛选（condition 接口无年份项），年份判断不了，索引不收。
+BILI_YEAR_FIELD = {"tv": "release_date", "movie": "release_date",
+                   "doc": "release_date", "anime": "year", "fanju": "year"}
+
+
+def collect_bili_index(kind, target):
+    field = BILI_YEAR_FIELD.get(kind)
+    if not field:
+        return []
+    years = list(range(datetime.now(BEIJING).year + 1, INDEX_MIN_YEAR - 1, -1))
+    per_year = max(30, -(-target // len(years)))  # 每年配额，避免近年占满
+    out = []
+    for year in years:
+        if field == "release_date":
+            keyword = f"[{year}-01-01 00:00:00,{year + 1}-01-01 00:00:00)"
+        else:
+            keyword = f"[{year},{year + 1})"
+        got, page = [], 1
+        while len(got) < per_year and page <= 30:
+            data = bili_get("/pgc/season/index/result", {
+                "season_type": BILI_INDEX_TYPES[kind], "page": page, "pagesize": 50,
+                "area": -1, "is_finish": -1, "type": 1, "sort": 0,
+                "order": 2, field: keyword})  # order=2 播放数（累计），仅作搜索索引
+            rows = data.get("list") or []
+            if not rows:
+                break
+            got.extend(parse_bili_index(r, kind, str(year)) for r in rows)
+            got = dedupe_keep_order(got)
+            page += 1
+        out.extend(got[:per_year])
+    return dedupe_keep_order(out)[:target]
+
+
+# ---------------------------------------------------------------- TMDB（可选）
+TITLE_NOISE = (r"普通话版?|国语版?|粤语版?|日语版?|中配版?|原声版?|未删减版?|修复版?|重映版?",
+               r"第\s*[0-9一二三四五六七八九十百]+\s*[季期部篇]",
+               r"(?:年番|完结季|完结篇|特别篇|番外篇|精编版|会员版|完整版|速看版|特辑)")
+
+
+def search_title(title):
+    text = str(title or "").strip()
+    for pattern in TITLE_NOISE:
+        text = re.sub(pattern, "", text)
+    text = re.sub(r"[（(][^)）]*[)）]|\[[^\]]*\]|【[^】]*】", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def tmdb_get(path, params):
+    headers = {"Accept": "application/json"}
+    query = dict(params)
+    if TMDB_KEY.startswith("eyJ"):
+        headers["Authorization"] = f"Bearer {TMDB_KEY}"
+    else:
+        query["api_key"] = TMDB_KEY
+    body, _ = http_json(f"https://api.themoviedb.org/3/{path}?{urlencode(query)}",
+                        headers, timeout=30)
+    return body
+
+
+def tmdb_match(item):
+    names = [search_title(item["title"])]
+    if not names[0]:
+        return None
+    media = item["mediaType"]
+    for kind in (media, "movie" if media == "tv" else "tv"):
+        try:
+            data = tmdb_get(f"search/{kind}", {"query": names[0], "language": "zh-CN",
+                                               "include_adult": "false"})
+        except Exception:  # noqa: BLE001
+            continue
+        best, best_score = None, 0.0
+        for hit in data.get("results") or []:
+            titles = [hit.get(k) for k in ("name", "title", "original_name",
+                                           "original_title") if hit.get(k)]
+            score = max((SequenceMatcher(None, re.sub(r"[^\w]", "", names[0].lower()),
+                                         re.sub(r"[^\w]", "", t.lower())).ratio()
+                         for t in titles), default=0)
+            date = str(hit.get("first_air_date") or hit.get("release_date") or "")
+            if item["year"] and date[:4] == item["year"]:
+                score += 0.5
+            if score > best_score:
+                best, best_score = hit, score
+        if best and best_score >= 0.72 and (best.get("poster_path") or best.get("backdrop_path")):
+            return kind, best
+    return None
+
+
+def enrich_tmdb(items):
+    if not TMDB_KEY:
+        return items
+    def work(item):
+        try:
+            found = tmdb_match(item)
+        except Exception:  # noqa: BLE001
+            found = None
+        if found:
+            kind, hit = found
+            item["tmdbId"] = hit["id"]
+            item["mediaType"] = kind
+            if hit.get("poster_path"):
+                item["posterPath"] = hit["poster_path"]
+            if hit.get("backdrop_path"):
+                item["backdropPath"] = hit["backdrop_path"]
+            if hit.get("vote_average"):
+                item["rating"] = hit["vote_average"]
+            date = str(hit.get("first_air_date") or hit.get("release_date") or "")
+            if date:
+                item["releaseDate"] = date
+                item["year"] = item["year"] or date[:4]
+        return item
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        return list(pool.map(work, items))
+
+
+# ---------------------------------------------------------------- 汇总
+PLATFORM_NAME = {"qq": "腾讯视频", "iq": "爱奇艺", "yk": "优酷",
+                 "mgtv": "芒果TV", "bili": "B站"}
+RANK_JOBS = [
+    ("qq", ["tv", "movie", "show", "anime"], collect_qq),
+    ("iq", ["tv", "movie", "show", "anime"], collect_iq),
+    ("yk", ["tv", "movie", "show", "anime"], collect_yk),
+    ("mgtv", ["tv", "movie", "show", "anime", "doc"], collect_mg),
+    ("bili", ["tv", "movie", "show", "doc", "anime", "fanju"], None),  # rank 专用
+]
+INDEX_JOBS = [
+    ("qq", ["tv", "movie", "show", "anime"], collect_qq),
+    ("iq", ["tv", "movie", "show", "anime"], collect_iq),
+    ("yk", ["tv", "movie", "show", "anime"], collect_yk),
+    ("mgtv", ["tv", "movie", "show", "anime", "doc"], collect_mg),
+    ("bili", ["tv", "movie", "show", "doc", "anime", "fanju"], collect_bili_index),
+]
+
+
+def main():
+    lists, counts, errors = {}, {}, []
+    index_pool = {}  # (norm title, year) -> entry
+    # 与已有数据合并：某平台本次失败时保留上次结果，不把榜单冲空
+    try:
+        old = json.loads((ROOT / "data" / "platform-rank.json").read_text(encoding="utf-8"))
+        lists = old.get("lists") or {}
+        counts = {k: len(v) for k, v in lists.items()}
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        old_idx = json.loads((ROOT / "data" / "search-index.json").read_text(encoding="utf-8"))
+        for entry in old_idx.get("items") or []:
+            # 旧索引也过年份门槛，老片不靠合并续命
+            y = index_year_ok(entry.get("y", ""), entry.get("t"), entry.get("e"))
+            if not y:
+                continue
+            entry["y"] = y
+            key = (re.sub(r"[^\w]", "", entry["t"].lower()), y)
+            index_pool[key] = entry
+    except Exception:  # noqa: BLE001
+        pass
+
+    def add_index(items, platform):
+        for it in items:
+            if not it:
+                continue
+            year = index_year_ok(it["year"], it["title"], it["episodeText"])
+            if not year:
+                # 本平台没年份：同名同类已有近几年条目则只补播出平台，
+                # 否则判断不了新旧，剔除（不混老片）
+                norm = re.sub(r"[^\w]", "", it["title"].lower())
+                for (t, y), entry in index_pool.items():
+                    if t == norm and entry["k"] == it["kind"]:
+                        if PLATFORM_NAME[platform] not in entry["pl"]:
+                            entry["pl"].append(PLATFORM_NAME[platform])
+                        break
+                continue
+            it = dict(it, year=year)
+            key = (re.sub(r"[^\w]", "", it["title"].lower()), year)
+            entry = index_pool.get(key)
+            if entry is None:
+                entry = {"t": it["title"], "p": it["posterPath"], "y": it["year"],
+                         "k": it["kind"], "pl": [], "g": it["genre"],
+                         "e": it["episodeText"], "r": it["rating"],
+                         "d": it["teaser"]}
+                index_pool[key] = entry
+            if PLATFORM_NAME[platform] not in entry["pl"]:
+                entry["pl"].append(PLATFORM_NAME[platform])
+            for field, src in (("p", "posterPath"), ("g", "genre"),
+                               ("e", "episodeText"), ("d", "teaser")):
+                if not entry[field] and it[src]:
+                    entry[field] = it[src]
+            if entry["r"] is None and it["rating"] is not None:
+                entry["r"] = it["rating"]
+
+    for platform, kinds, collector in RANK_JOBS:
+        if ONLY and platform not in ONLY:
+            continue
+        for kind in kinds:
+            list_id = f"{platform}-{kind}"
+            try:
+                if platform == "bili":
+                    items = collect_bili_rank(kind, RANK_CAP)
+                else:
+                    items = collector(kind, RANK_CAP)
+            except Exception as err:  # noqa: BLE001
+                errors.append(f"{list_id}: {err}")
+                print(f"[rank] {list_id} FAILED: {err}")
+                continue
+            items = enrich_tmdb(items)
+            for i, it in enumerate(items, 1):
+                it["rank"] = i
+            lists[list_id] = items
+            counts[list_id] = len(items)
+            add_index(items, platform)
+            print(f"[rank] {list_id}: {len(items)}")
+
+    for platform, kinds, collector in INDEX_JOBS:
+        if ONLY and platform not in ONLY:
+            continue
+        # 非 B站多抓一倍：年份过滤会剔掉老片，抓满再滤保证索引量
+        target = 500 if platform == "bili" else INDEX_PER_CAT * 2
+        for kind in kinds:
+            try:
+                items = collector(kind, target)
+            except Exception as err:  # noqa: BLE001
+                errors.append(f"index {platform}-{kind}: {err}")
+                print(f"[index] {platform}-{kind} FAILED: {err}")
+                continue
+            add_index(items, platform)
+            print(f"[index] {platform}-{kind}: {len(items)}")
+
+    if not lists and not index_pool:
+        raise SystemExit("全部采集失败，保留旧数据文件不覆盖")
+
+    now = datetime.now(BEIJING).isoformat(timespec="seconds")
+    (ROOT / "data").mkdir(parents=True, exist_ok=True)
+    if lists:
+        payload = {"updatedAt": now,
+                   "source": "腾讯/爱奇艺/优酷/芒果TV/B站 平台热度榜（每类封顶30，平台顺序原样）",
+                   "counts": counts, "errors": errors, "lists": lists}
+        (ROOT / "data" / "platform-rank.json").write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8")
+    if index_pool:
+        items = sorted(index_pool.values(),
+                       key=lambda e: (e["t"]))
+        payload = {"updatedAt": now, "count": len(items), "items": items}
+        (ROOT / "data" / "search-index.json").write_text(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+            encoding="utf-8")
+    print(f"done: {len(lists)} lists, index {len(index_pool)} entries, "
+          f"errors {len(errors)}")
+
+
+if __name__ == "__main__":
+    main()

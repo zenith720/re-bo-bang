@@ -1498,7 +1498,7 @@ function findItem(k,listId){
   if(SEARCH_INDEX_ITEMS[k])return SEARCH_INDEX_ITEMS[k];
   var th=tmdbHitsCache[state.query.trim()]||[];
   var tHit=th.filter(function(it){return keyOf(it)===k;})[0];if(tHit)return tHit;
-  var srcs=["bgm","tvmaze","trakt","omdb"];
+  var srcs=["iqiyi","mgtv","bgm","tvmaze","trakt","omdb"];
   for(var si=0;si<srcs.length;si++){
     var eh=(extCache[srcs[si]][state.query.trim()]||[])
       .filter(function(it){return keyOf(it)===k;})[0];
@@ -2422,8 +2422,8 @@ function loadTmdbSearch(q){
 }
 
 /* ---------- 多源搜索：Bangumi / TVMaze / Trakt / OMDb（与片库+TMDB 并行，任一失败不拖垮其他） ---------- */
-var extCache={bgm:{},tvmaze:{},trakt:{},omdb:{}},extSearching={},extErr={};
-var EXT_LABEL={bgm:"Bangumi",tvmaze:"TVMaze",trakt:"Trakt",omdb:"OMDb"};
+var extCache={iqiyi:{},mgtv:{},bgm:{},tvmaze:{},trakt:{},omdb:{}},extSearching={},extErr={};
+var EXT_LABEL={iqiyi:"爱奇艺",mgtv:"芒果TV",bgm:"Bangumi",tvmaze:"TVMaze",trakt:"Trakt",omdb:"OMDb"};
 var omdbKeyMsg="",omdbKeyEditing=false;
 function omdbKey(){try{return localStorage.getItem("rb-omdb-key")||"";}catch(e){return "";}}
 function fetchTimeout(url,opts,ms){
@@ -2439,11 +2439,49 @@ function extItem(o){
     mediaType:o.mediaType||"tv",kind:o.kind||"",posterPath:o.posterPath||"",
     backdropPath:"",rating:o.rating||null,doubanRating:null,popularity:null,
     releaseDate:o.releaseDate||"",lastUpdateDate:"",episodeText:"",
-    description:o.description||"",teaser:"",genre:o.genre||"",region:"",
-    platform:"",_plats:[],rank:null,listTitle:"",listMaxPop:null};
+    description:o.description||"",teaser:"",genre:o.genre||"",region:o.region||"",
+    platform:"",_plats:o.plats||[],rank:null,listTitle:"",listMaxPop:null};
 }
 function yearOk(d){var y=parseInt(String(d||"").slice(0,4),10);return y>=2020;}
 var EXT_LOADERS={
+  iqiyi:function(q){
+    return fetchTimeout("https://search.video.iqiyi.com/o?if=html5&pageNum=1&pageSize=20&key="
+      +encodeURIComponent(q)).then(function(r){
+      if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
+      var docs=(d&&d.data&&d.data.docinfos)||[];
+      return docs.map(function(x){return x.albumDocInfo;}).filter(function(a){
+        return a&&a.videoDocType===1&&a.albumTitle&&yearOk(String(a.releaseDate||"").slice(0,4)+"-01-01");
+      }).slice(0,20).map(function(a){
+        var ch=String(a.channel||"").split(",")[0];
+        var kind=ch==="电影"?"电影":ch==="综艺"?"综艺":(ch==="动漫"||ch==="动画")?"动漫":"剧集";
+        var rd=String(a.releaseDate||"");
+        var site={"腾讯":"腾讯视频","爱奇艺":"爱奇艺","优酷":"优酷","芒果":"芒果TV","哔哩哔哩":"B站"}[a.siteName]||a.siteName||"";
+        return extItem({title:a.albumTitle,mediaType:kind==="电影"?"movie":"tv",kind:kind,
+          releaseDate:rd.length===8?rd.slice(0,4)+"-"+rd.slice(4,6)+"-"+rd.slice(6,8):"",
+          posterPath:a.albumVImage||a.albumImg||"",genre:String(a.tag||"").split(",").slice(0,3).join(" / "),
+          region:a.region||"",plats:site?[site]:[]});});});
+  },
+  mgtv:function(q){
+    return fetchTimeout("https://deskso.bz.mgtv.com/so?k="+encodeURIComponent(q))
+    .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.text();})
+    .then(function(html){
+      var doc=new DOMParser().parseFromString(html,"text/html");
+      var out=[];
+      doc.querySelectorAll(".so-result-info.search-television,.so-result-info.search-movie").forEach(function(el){
+        var tEl=el.querySelector(".result-til a"),img=el.querySelector(".result-pic img");
+        var title=tEl?tEl.textContent.replace(/\s+/g,""):((img&&img.getAttribute("alt"))||"");
+        var til=el.querySelector(".result-til");
+        var ym=til?/(20\d\d)/.exec(til.textContent):null;
+        var year=ym?parseInt(ym[1],10):0;
+        if(!title||year<2020)return;
+        var descEl=el.querySelector(".text-2");
+        out.push(extItem({title:title,mediaType:el.className.indexOf("search-movie")>=0?"movie":"tv",
+          kind:el.className.indexOf("search-movie")>=0?"电影":"剧集",
+          releaseDate:year+"-01-01",posterPath:img?(img.getAttribute("src")||"").replace(/^http:/,"https:"):"",
+          description:descEl?descEl.textContent.replace(/\s+/g," ").trim():""}));
+      });
+      return out.slice(0,20);});
+  },
   bgm:function(q){
     return fetchTimeout("https://api.bgm.tv/search/subject/"+encodeURIComponent(q)
       +"?type=2&responseGroup=large&max_results=20").then(function(r){
@@ -2564,46 +2602,32 @@ function renderSearch(){
     if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
     seenTitle[it.title]=1;it._group=group;it._srcs=[label];hits.push(it);
   }
-  (tmdbHitsCache[q]||[]).forEach(function(it){addExternal(it,"tmdb","TMDB");});
-  ["bgm","tvmaze","trakt","omdb"].forEach(function(src){
+  ["iqiyi","mgtv","bgm"].forEach(function(src){
     (extCache[src][q]||[]).forEach(function(it){addExternal(it,src,EXT_LABEL[src]);});
   });
-  var GROUPS=[["domestic","国内热播榜","#2dd4a8"],["anime","动漫榜","#fb7299"],
-    ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区","#e8e8ec"],
-    ["index","片库","#12b7f5"],["tmdb","TMDB","#01b4e4"],
-    ["bgm","Bangumi","#f09199"],["tvmaze","TVMaze","#3c948b"],
-    ["trakt","Trakt","#ed1c24"],["omdb","OMDb","#f5c518"]];
-  function groupOf(it){
-    if(it._group)return it._group;
-    var occ=OCC[keyOf(it)]||[];
-    for(var i=0;i<GROUPS.length;i++)
-      if(occ.some(function(o){return o.group===GROUPS[i][0];}))return GROUPS[i][0];
-    return "domestic";
-  }
-  function occLine(it){
-    if(it._group==="index")return (it._plats||[]).join(" / ");
-    if(it._group==="tmdb"||it._group==="bgm"||it._group==="tvmaze"
-      ||it._group==="trakt"||it._group==="omdb")
-      return (it._srcs&&it._srcs.length)?it._srcs.join(" · "):EXT_LABEL[it._group]||"TMDB";
-    var occ=(OCC[keyOf(it)]||[]).slice();
-    occ.sort(function(a,b){return (a.group==="shenzuo"?1:0)-(b.group==="shenzuo"?1:0);});
-    var parts=occ.slice(0,3).map(function(o){return o.listTitle+" 第"+o.rank+"名";});
-    if(occ.length>3)parts.push("等"+occ.length+"个榜");
-    return parts.join(" · ");
+  (tmdbHitsCache[q]||[]).forEach(function(it){addExternal(it,"tmdb","TMDB");});
+  ["tvmaze","trakt","omdb"].forEach(function(src){
+    (extCache[src][q]||[]).forEach(function(it){addExternal(it,src,EXT_LABEL[src]);});
+  });
+  function srcLine(it){
+    var labels=[];
+    function push(x){if(x&&labels.indexOf(x)<0)labels.push(x);}
+    platSort(PLATFORMS_OF[keyOf(it)]||it._plats||[]).forEach(push);
+    (it._srcs||[]).forEach(push);
+    if(!labels.length){
+      var occ=OCC[keyOf(it)]||[];
+      occ.slice(0,2).forEach(function(o){push(o.listTitle);});
+    }
+    if(it._group==="index"&&!labels.length)push("片库");
+    return labels.join(" · ")||"—";
   }
   var html='<div class="page-top"><button class="page-back" data-back aria-label="返回上一页">‹ 返回</button><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>';
   if(!hits.length){
     html+=emptyHTML(searchIndexLoading?"正在拉片库索引…":"没搜到",searchIndexLoading?"":"去外部站查查：");
   }else{
-    GROUPS.forEach(function(gr){
-      var items=hits.filter(function(it){return groupOf(it)===gr[0];});
-      if(!items.length)return;
-      html+='<section class="search-group">'+secHead(gr[1],"",gr[2])
-        +'<div class="grid">'+items.slice(0,60).map(function(it){
-          return cardHTML(it,{hideRank:true,badge:it.kind||"",sub:occLine(it)});
-        }).join("")+'</div>'
-        +'</section>';
-    });
+    html+='<div class="grid">'+hits.slice(0,120).map(function(it){
+      return cardHTML(it,{hideRank:true,badge:it.kind||"",sub:srcLine(it)});
+    }).join("")+'</div>';
   }
   if(tmdbKey()&&tmdbSearching===q)
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">TMDB 搜索中…</div>';
@@ -2702,6 +2726,10 @@ function openDetail(k,listId,opts){
   var origNote=(detailDisplayRank&&origRank&&detailDisplayRank!==origRank)?"（未筛选时第 "+origRank+" 名）":"";
   if(it.szSection)rows.push(["神作专区",esc(it.szSection)+"区评分第 "+showRank+" 名"+origNote]);
   else if(it.listTitle&&it.rank)rows.push(["热度名次",esc(it.listTitle)+" 第 "+showRank+" 名"+origNote]);
+  var srcLabels=[];
+  platSort(PLATFORMS_OF[k]||it._plats||[]).forEach(function(x){if(srcLabels.indexOf(x)<0)srcLabels.push(x);});
+  (it._srcs||[]).forEach(function(x){if(srcLabels.indexOf(x)<0)srcLabels.push(x);});
+  if(srcLabels.length)rows.push(["来源",esc(srcLabels.join(" · "))]);
   if(it.kind)rows.push(["类型",esc(it.kind)]);
   if(it.szNote)rows.push(["首播/出品",esc(it.szNote)]);
   else if(plats.length)rows.push(["播出平台",'<span class="plat-tags">'+plats.map(function(p){return "<span>"+esc(p)+"</span>";}).join("")+"</span>"]);

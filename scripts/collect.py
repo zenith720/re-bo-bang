@@ -21,6 +21,7 @@
 - ONLY          只跑指定平台，逗号分隔：qq,iq,yk,mgtv,bili
 """
 import hashlib
+import threading
 import json
 import os
 import re
@@ -54,9 +55,20 @@ MEDIA_TYPE = {"tv": "tv", "movie": "movie", "show": "tv", "anime": "tv",
 
 
 def http_json(url, headers=None, data=None, timeout=45, retries=2):
+    # 优先 requests：urllib 读腾讯接口大响应会被截断（IncompleteRead）
+    try:
+        import requests
+    except ImportError:
+        requests = None
     last = None
     for attempt in range(retries + 1):
         try:
+            if requests is not None:
+                resp = requests.request("POST" if data else "GET", url, data=data,
+                                        headers=headers or {"User-Agent": UA_PC},
+                                        timeout=timeout)
+                resp.raise_for_status()
+                return resp.json(), resp.headers
             req = Request(url, data=data, headers=headers or {"User-Agent": UA_PC},
                           method="POST" if data else "GET")
             with urlopen(req, timeout=timeout) as resp:
@@ -140,6 +152,7 @@ QQ_API = ("https://pbaccess.video.qq.com/trpc.multi_vector_layout.mvl_controller
           ".MVLPageHTTPService/getMVLPage?&vversion_platform=18")
 QQ_HEADERS = {"Content-Type": "application/json", "Origin": "https://v.qq.com",
               "Referer": "https://v.qq.com/tv-series-list/v-index.html",
+              "Accept-Encoding": "identity",  # 防响应被截断 IncompleteRead
               "User-Agent": UA_MAC}
 QQ_CHANNELS = {"tv": "100113", "movie": "100173", "show": "100109", "anime": "100119"}
 
@@ -180,13 +193,18 @@ def parse_qq(p, kind):
                      episode=p.get("timelong"))
 
 
-def collect_qq(kind, target):
-    ctx, out = None, []
-    while len(out) < target:
+def collect_qq(kind, target, index=False):
+    ctx, out, pages = None, [], 0
+    while len(out) < target and pages < 80:
         raw, ctx, has_next = qq_page(QQ_CHANNELS[kind], ctx)
+        pages += 1
         if not raw:
             break
-        out.extend(parse_qq(p, kind) for p in raw)
+        items = [parse_qq(p, kind) for p in raw]
+        if index:
+            items = [it for it in items if it and index_year_ok(
+                it["year"], it["title"], it["episodeText"])]
+        out.extend(items)
         out = dedupe_keep_order(out)
         if not has_next:
             break
@@ -209,7 +227,7 @@ def parse_iq(v, kind):
                      episode=v.get("lowerRightCorner"))
 
 
-def collect_iq(kind, target):
+def collect_iq(kind, target, index=False):
     out, page = [], 1
     while len(out) < target and page <= 60:
         query = {"page_id": page, "mode": 11, "channel_id": IQ_CHANNELS[kind],
@@ -222,7 +240,11 @@ def collect_iq(kind, target):
         videos = ((body.get("data") or {}).get("videos") or [])
         if not videos:
             break
-        out.extend(parse_iq(v, kind) for v in videos)
+        items = [parse_iq(v, kind) for v in videos]
+        if index:
+            items = [it for it in items if it and index_year_ok(
+                it["year"], it["title"], it["episodeText"])]
+        out.extend(items)
         out = dedupe_keep_order(out)
         page += 1
     return out[:target]
@@ -239,6 +261,7 @@ YK_SYS = json.dumps({
     "disableUserRec": "0"}, separators=(",", ":"))
 YK_CATEGORY = {"tv": "电视剧", "movie": "电影", "show": "综艺", "anime": "动漫"}
 _yk_token = {"tk": "", "ck": ""}
+_yk_lock = threading.Lock()
 
 
 def yk_raw(data):
@@ -262,6 +285,11 @@ def yk_raw(data):
 
 
 def yk_call(data):
+    with _yk_lock:
+        return _yk_call_locked(data)
+
+
+def _yk_call_locked(data):
     if not _yk_token["tk"]:
         try:
             yk_raw(data)
@@ -300,14 +328,15 @@ def parse_yk(d, kind):
                     or t.endswith("期全")), "")
     return make_item("yk", "yk" + str(d.get("title")), d.get("title"), kind,
                      poster=d.get("img") or d.get("hImg"), backdrop=d.get("hImg"),
-                     teaser=genre, genre=genre.split(" · ")[0] if genre else "",
+                     teaser=genre, year=clean_year(*tags),
+                     genre=genre.split(" · ")[0] if genre else "",
                      area="中国内地", episode=episode)
 
 
-def collect_yk(kind, target):
+def collect_yk(kind, target, index=False):
     category = YK_CATEGORY[kind]
     out, page = [], 1
-    while len(out) < target and page <= 40:
+    while len(out) < target and page <= (20 if index else 40):
         inner = {"utdid": "FE1oI9Z/92QCAWeOjJcxfUHN", "gray": "0", "pageNo": page,
                  "debug": 0, "bizKey": "kuflix_pc_home",
                  "appPackageKey": "com.youku.pcweb", "showNodeList": 1,
@@ -324,7 +353,11 @@ def collect_yk(kind, target):
         if not nodes:
             break
         before = len(out)
-        out.extend(parse_yk(d, kind) for d in nodes)
+        items = [parse_yk(d, kind) for d in nodes]
+        if index:
+            items = [it for it in items if it and index_year_ok(
+                it["year"], it["title"], it["episodeText"])]
+        out.extend(items)
         out = dedupe_keep_order(out)
         if len(out) == before:
             break
@@ -352,7 +385,7 @@ def parse_mg(d, kind):
                      rating=score, desc=d.get("story"))
 
 
-def collect_mg(kind, target):
+def collect_mg(kind, target, index=False):
     out, page = [], 1
     while len(out) < target and page <= 40:
         # sort=c2 为「最热」，c1 为「最新」——榜单与索引都用 c2
@@ -364,7 +397,11 @@ def collect_mg(kind, target):
         docs = ((body.get("data") or {}).get("hitDocs") or [])
         if not docs:
             break
-        out.extend(parse_mg(d, kind) for d in docs)
+        items = [parse_mg(d, kind) for d in docs]
+        if index:
+            items = [it for it in items if it and index_year_ok(
+                it["year"], it["title"], it["episodeText"])]
+        out.extend(items)
         out = dedupe_keep_order(out)
         page += 1
     return out[:target]
@@ -421,11 +458,12 @@ BILI_YEAR_FIELD = {"tv": "release_date", "movie": "release_date",
                    "doc": "release_date", "anime": "year", "fanju": "year"}
 
 
-def collect_bili_index(kind, target):
+def collect_bili_index(kind, target, index=True):
     field = BILI_YEAR_FIELD.get(kind)
     if not field:
         return []
-    years = list(range(datetime.now(BEIJING).year + 1, INDEX_MIN_YEAR - 1, -1))
+    # 只查到当年：未来年份筛选值无效时接口会忽略条件返回全量，老片会冒充新片
+    years = list(range(datetime.now(BEIJING).year, INDEX_MIN_YEAR - 1, -1))
     per_year = max(30, -(-target // len(years)))  # 每年配额，避免近年占满
     out = []
     for year in years:
@@ -627,20 +665,30 @@ def main():
             add_index(items, platform)
             print(f"[rank] {list_id}: {len(items)}")
 
+    index_jobs = []
     for platform, kinds, collector in INDEX_JOBS:
         if ONLY and platform not in ONLY:
             continue
-        # 非 B站多抓一倍：年份过滤会剔掉老片，抓满再滤保证索引量
-        target = 500 if platform == "bili" else INDEX_PER_CAT * 2
+        target = 500 if platform == "bili" else INDEX_PER_CAT
         for kind in kinds:
+            index_jobs.append((platform, kind, collector, target))
+
+    def run_index(job):
+        platform, kind, collector, target = job
+        return platform, kind, collector(kind, target, index=True)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {pool.submit(run_index, job): job for job in index_jobs}
+        for future in futures:
+            platform, kind = futures[future][0], futures[future][1]
             try:
-                items = collector(kind, target)
+                _, _, items = future.result()
             except Exception as err:  # noqa: BLE001
                 errors.append(f"index {platform}-{kind}: {err}")
-                print(f"[index] {platform}-{kind} FAILED: {err}")
+                print(f"[index] {platform}-{kind} FAILED: {err}", flush=True)
                 continue
             add_index(items, platform)
-            print(f"[index] {platform}-{kind}: {len(items)}")
+            print(f"[index] {platform}-{kind}: {len(items)}", flush=True)
 
     if not lists and not index_pool:
         raise SystemExit("全部采集失败，保留旧数据文件不覆盖")

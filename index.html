@@ -1181,7 +1181,7 @@ function initHistory(){
 
 var $=function(s){return document.querySelector(s);};
 var viewEl=$("#view"), toastTimer=null, _lastViewHTML=null;
-function setViewHTML(html){if(html===_lastViewHTML)return;_lastViewHTML=html;setViewHTML(html);}
+function setViewHTML(html){if(html===_lastViewHTML)return;_lastViewHTML=html;viewEl.innerHTML=html;}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function toast(msg){var t=$("#toast");t.textContent=msg;t.classList.add("show");
   clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},2200);}

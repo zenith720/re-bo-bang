@@ -319,7 +319,50 @@ def yk_nodes(node, out):
         yk_nodes(value, out)
 
 
-def parse_yk(d, kind):
+def yk_show_id(d):
+    return str((d.get("action") or {}).get("value") or "")
+
+
+# 优酷节点本身不带年份/日期字段（tags 里也没有），但片库筛选有 year 维度
+# （filterParam 加 |year:2026，响应筛选项 isChecked 可验证生效）。
+# 年份只能靠「条目出现在哪个年份的筛选榜里」反查，按 show id 精确匹配，
+# 不靠标题猜、不拿当前年份兜底；查不到就留空。
+# 年份筛选榜每类每年只返回一页（pageNo=2 为空，约 8~26 条），
+# 不在该年首屏的条目反查不到，属平台返回上限。
+_YK_PAGE_CACHE = {}
+_YK_CACHE_LOCK = threading.Lock()
+
+
+def yk_fetch(kind, page=1, year=None):
+    """取一页优酷节点；year 给定时带年份筛选。进程内缓存，榜单反查与
+    索引逐年抓共用同一页，避免重复请求。"""
+    key = (kind, page, year or "")
+    with _YK_CACHE_LOCK:
+        if key in _YK_PAGE_CACHE:
+            return _YK_PAGE_CACHE[key]
+    category = YK_CATEGORY[kind]
+    filter_param = "type:" + category + "|mainArea:中国内地"
+    if year:
+        filter_param += "|year:" + str(year)
+    inner = {"utdid": "FE1oI9Z/92QCAWeOjJcxfUHN", "gray": "0", "pageNo": page,
+             "debug": 0, "bizKey": "kuflix_pc_home",
+             "appPackageKey": "com.youku.pcweb", "showNodeList": 1,
+             "reqSubNode": 1, "nodeKey": "ALL", "ip": "127.0.0.1",
+             "bizContext": json.dumps(
+                 {"filterParam": filter_param,
+                  "category": category, "optionRefresh": 1}, separators=(",", ":"))}
+    payload = json.dumps({"ms_codes": "2019061000",
+                          "params": json.dumps(inner, ensure_ascii=False),
+                          "system_info": YK_SYS}, ensure_ascii=False)
+    body = yk_call(payload)
+    nodes = []
+    yk_nodes(body, nodes)
+    with _YK_CACHE_LOCK:
+        _YK_PAGE_CACHE[key] = nodes
+    return nodes
+
+
+def parse_yk(d, kind, year=""):
     tags = [t.get("text", {}).get("title") for t in (d.get("tags") or [])
             if isinstance(t, dict)]
     tags = [t for t in tags if t]
@@ -328,41 +371,75 @@ def parse_yk(d, kind):
                     or t.endswith("期全")), "")
     return make_item("yk", "yk" + str(d.get("title")), d.get("title"), kind,
                      poster=d.get("img") or d.get("hImg"), backdrop=d.get("hImg"),
-                     teaser=genre, year=clean_year(*tags),
+                     teaser=genre, year=clean_year(year, *tags),
                      genre=genre.split(" · ")[0] if genre else "",
                      area="中国内地", episode=episode)
 
 
+def yk_fill_years(kind, pairs):
+    """给缺年份的榜单条目反查年份：pairs 为 (item, show_id) 列表，原地填
+    year/releaseDate，不改顺序。年份从当年往下扫到 2015（筛选里更早是
+    2011-2014 / 更早的区间桶，给不出确切年份，不扫）；全部命中即停，
+    单年请求失败跳过该年，失败不拖垮整榜。"""
+    missing = {sid: it for it, sid in pairs if it and sid and not it["year"]}
+    if not missing:
+        return
+    failures = 0
+    for year in range(datetime.now(BEIJING).year, 2014, -1):
+        if not missing or failures >= 3:
+            break
+        try:
+            nodes = yk_fetch(kind, 1, year)
+            failures = 0
+        except Exception:  # noqa: BLE001
+            failures += 1
+            continue
+        for d in nodes:
+            it = missing.pop(yk_show_id(d), None)
+            if it is not None:
+                it["year"] = str(year)
+                it["releaseDate"] = str(year) + "-01-01"
+
+
 def collect_yk(kind, target, index=False):
-    category = YK_CATEGORY[kind]
-    out, page = [], 1
-    while len(out) < target and page <= (20 if index else 40):
-        inner = {"utdid": "FE1oI9Z/92QCAWeOjJcxfUHN", "gray": "0", "pageNo": page,
-                 "debug": 0, "bizKey": "kuflix_pc_home",
-                 "appPackageKey": "com.youku.pcweb", "showNodeList": 1,
-                 "reqSubNode": 1, "nodeKey": "ALL", "ip": "127.0.0.1",
-                 "bizContext": json.dumps(
-                     {"filterParam": "type:" + category + "|mainArea:中国内地",
-                      "category": category, "optionRefresh": 1}, separators=(",", ":"))}
-        payload = json.dumps({"ms_codes": "2019061000",
-                              "params": json.dumps(inner, ensure_ascii=False),
-                              "system_info": YK_SYS}, ensure_ascii=False)
-        body = yk_call(payload)
-        nodes = []
-        yk_nodes(body, nodes)
+    if index:
+        # 索引只收 INDEX_MIN_YEAR 及以后：按年份筛选逐年抓并标注年份
+        # （同 B站口径），每类每年平台只给一页，条数到不了 target 属正常。
+        years = list(range(datetime.now(BEIJING).year, INDEX_MIN_YEAR - 1, -1))
+        per_year = max(30, -(-target // len(years)))
+        out, failures = [], 0
+        for year in years:
+            if failures >= 3:
+                break
+            try:
+                nodes = yk_fetch(kind, 1, year)
+                failures = 0
+            except Exception:  # noqa: BLE001
+                failures += 1
+                continue
+            out.extend(parse_yk(d, kind, str(year)) for d in nodes[:per_year])
+        return dedupe_keep_order(out)[:target]
+    pairs, seen, page = [], set(), 1
+    while len(pairs) < target and page <= 40:
+        nodes = yk_fetch(kind, page)
         if not nodes:
             break
-        before = len(out)
-        items = [parse_yk(d, kind) for d in nodes]
-        if index:
-            items = [it for it in items if it and index_year_ok(
-                it["year"], it["title"], it["episodeText"])]
-        out.extend(items)
-        out = dedupe_keep_order(out)
-        if len(out) == before:
+        before = len(pairs)
+        for d in nodes:
+            it = parse_yk(d, kind)
+            if not it:
+                continue
+            key = (yk_show_id(d) or it["cid"], it["title"])
+            if key in seen:
+                continue
+            seen.add(key)
+            pairs.append((it, yk_show_id(d)))
+        if len(pairs) == before:
             break
         page += 1
-    return out[:target]
+    pairs = pairs[:target]
+    yk_fill_years(kind, pairs)
+    return [it for it, _sid in pairs]
 
 
 # ---------------------------------------------------------------- 芒果TV

@@ -187,6 +187,22 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(13,16,23,.
 .sheet-body{padding:0 18px;position:relative;margin-top:-64px;z-index:2}
 .sheet-top{display:flex;gap:14px;align-items:flex-end}
 .sheet-top .poster{width:104px;flex:0 0 104px;box-shadow:0 10px 28px rgba(0,0,0,.55)}
+.sheet-top .poster[data-poster-zoom]{cursor:zoom-in}
+.sheet-top .poster[data-poster-zoom]:active{transform:scale(.97)}
+/* 海报全屏放大：纯黑底，双指/双击缩放、拖动，点空白/返回关闭 */
+#posterViewer{position:fixed;inset:0;z-index:80;background:#000;opacity:0;visibility:hidden;
+  transition:opacity .28s ease,visibility 0s .28s;touch-action:none;overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#posterViewer.show{opacity:1;visibility:visible;transition:opacity .28s ease}
+#posterViewer img{position:absolute;left:50%;top:50%;max-width:100vw;max-height:100dvh;
+  transform-origin:center center;will-change:transform;pointer-events:none;
+  -webkit-user-drag:none;user-drag:none}
+#posterViewer .pv-close{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:2;
+  width:44px;height:44px;border-radius:50%;background:rgba(20,20,20,.72);border:1px solid rgba(255,255,255,.28);
+  color:#fff;font-size:17px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#posterViewer .pv-close:active{background:rgba(60,60,60,.9)}
+#posterViewer .pv-hint{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:2;
+  transform:translateX(-50%);color:rgba(255,255,255,.55);font-size:12.5px;white-space:nowrap;pointer-events:none}
 .sheet-top h3{font-size:21px;margin:0 0 6px;line-height:1.3}
 .sheet-top .meta-line{color:var(--sub);font-size:13px;line-height:1.6}
 .fav-btn{margin-top:16px;width:100%;height:50px;border-radius:14px;background:var(--card);border:1px solid var(--line);
@@ -882,11 +898,10 @@ section.mini-sec{margin-top:30px}
 .sec-hint{font-size:11.5px;color:var(--faint);line-height:1.5;margin:1px 0 9px 11px}
 section.home-sec{margin-top:26px}
 section.home-sec:first-of-type{margin-top:16px}
-/* 总览顶部全局电视剧/电影切换 */
-.home-mode{display:flex;align-items:center;gap:10px;margin-top:14px}
-.home-mode .lbl{font-size:13px;font-weight:700;color:var(--sub);white-space:nowrap}
-.home-mode .kind-toggle button{padding:7px 20px;min-height:36px;font-size:13.5px}
-.home-mode .note{font-size:11.5px;color:var(--faint);line-height:1.45}
+
+
+
+
 /* perf: skip offscreen card rendering, cheaper glass on many small badges */
 .card{content-visibility:auto;contain-intrinsic-size:auto 260px}
 .rank{backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -915,7 +930,7 @@ section.mini-sec{margin-top:10px}
 .mini-sub{font-size:11.5px;line-height:16px;margin-top:1px}
 .mini-pill{min-width:56px;padding:4px 8px;font-size:11.5px}
 .mini-collapse{height:38px;min-height:38px;margin:2px 0 6px;border-radius:11px;font-size:13px}
-.home-mode{margin-top:12px}
+
 @media(max-width:380px){.mini-toggle .tt{font-size:12.5px}.mini-toggle .act{padding:4px 7px;font-size:11px}}
 
 /* ===== 动作丝滑优化：只动 transform/opacity，统一曲线，减毛玻璃重绘 ===== */
@@ -1042,7 +1057,7 @@ section.home-sec:first-of-type{margin-top:18px}
 .chip,.home-groups .chip{padding:8px 15px;min-height:36px;font-size:13.5px;background:rgba(255,255,255,.08)}
 .chip.on{background:#fafafa;color:#000;box-shadow:0 4px 14px rgba(255,255,255,.18)}
 .kind-toggle button{padding:6px 15px;min-height:32px}
-.home-mode .kind-toggle button{padding:8px 22px;min-height:38px;font-size:14px}
+
 nav{left:14px;right:14px;border-radius:28px;background:rgba(16,16,18,.8);box-shadow:0 20px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
 .nav-in{height:60px}
 .nav-in button{font-size:10.5px;color:#7c7c86}
@@ -1087,6 +1102,17 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
   margin:12px -16px 4px;padding:10px 16px;background:rgba(0,0,0,.84);
   backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);
   border-bottom:1px solid rgba(255,255,255,.07)}
+.chips-wrap>.chip{flex:0 0 auto;white-space:nowrap}
+/* 8分开关：标题行右侧、「全部」正上方，右边缘与「全部」对齐，不占胶囊条 */
+.page-top .rating-chip{margin-left:auto;flex:0 0 auto;white-space:nowrap}
+/* 总览无标题行：8分固定在吸顶分组条右侧、横滑区外，常驻可见不占分组胶囊位（高频优先） */
+.home-groups-wrap{position:sticky;top:var(--header-h);z-index:35;display:flex;align-items:center;gap:8px;
+  margin:0 -14px;padding:7px 14px;background:rgba(0,0,0,.84);
+  backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);
+  border-bottom:1px solid var(--line)}
+.home-groups-wrap .home-groups{position:static;flex:1;min-width:0;margin:0;padding:0;background:transparent;
+  border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.home-groups-wrap .rating-chip{flex:0 0 auto;white-space:nowrap}
 .chips-wrap .chips{position:static;flex:1;min-width:0;margin:0;padding:0;background:transparent;
   border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 .pick-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:8px 14px;
@@ -1147,7 +1173,7 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
 .mini-row{content-visibility:auto;contain-intrinsic-size:auto 56px}
 .mini-box{backdrop-filter:none;-webkit-backdrop-filter:none}
 /* 详情顶部背景：有 backdrop 横图用横图；没有时用海报放大模糊垫底，
-   不再一大块空白黑。海报复用详情海报同一 w342 地址（多半已缓存，不多下载），
+   不再一大块空白黑。海报复用详情海报同一 w500 地址（多半已缓存，不多下载），
    只模糊顶部 190px 一张图，scale 放大藏住模糊边缘，纯黑渐变衔接到正文。 */
 .backdrop{overflow:hidden;background:radial-gradient(120% 140% at 50% 0%,#262626 0%,#0a0a0a 72%)}
 .backdrop img{display:block;object-position:center 28%}
@@ -1189,15 +1215,16 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
   <button data-view="domestic"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg></span>国内榜</button>
   <button data-view="anime"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>动漫</button>
   <button data-view="overseas"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/></svg></span>海外</button>
+  <button data-view="fav"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.2 2.3 4.9 5.3.7-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3L4.4 9.8l5.3-.7Z"/></svg></span>收藏</button>
   <button data-view="shenzuo"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17.5 5.6 8l4.2 3.6L12 6l2.2 5.6L18.4 8 20 17.5Z"/><path d="M5 20.5h14"/></svg></span>神作</button>
   <button data-view="trakt"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m10.2 13.2 4.3 2.6-4.3 2.6Z"/></svg></span>Trakt</button>
-  <button data-view="fav"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4.2 2.3 4.9 5.3.7-3.9 3.7 1 5.3-4.7-2.6-4.7 2.6 1-5.3L4.4 9.8l5.3-.7Z"/></svg></span>收藏</button>
 </div></nav>
 
 <div class="sheet-mask" id="sheetMask"></div>
 <div class="sheet" id="detailSheet" role="dialog" aria-modal="true"></div>
 <div class="pick-mask" id="pickMask"></div>
 <div class="pick-sheet" id="pickSheet" role="dialog" aria-modal="true" aria-label="选择平台"></div>
+<div id="posterViewer" role="dialog" aria-modal="true" aria-label="海报大图"><img alt=""><button class="pv-close" aria-label="关闭大图">✕</button><div class="pv-hint">双指或双击缩放 · 点空白关闭</div></div>
 <div id="toast"></div>
 <script>
 (function(){
@@ -1256,6 +1283,7 @@ function persistFavs(){try{localStorage.setItem("rb-favs",JSON.stringify(favs));
 var navStack=[],navIndex=0,historyOk=true,currentSheet=null,detailListId="";
 /* 每个底部导航页记住滚动位置，切回来回到刚才看到的地方（仅本次打开内） */
 var viewScroll={},detailReturnScroll=null;
+var posterViewerOpen=false,posterViewerSrc="",posterViewerTitle="";
 function rememberScroll(){if(!state.query.trim()&&!currentSheet)viewScroll[state.view]=window.scrollY;}
 function restoreScroll(y){y=y||0;window.scrollTo({top:y});
   requestAnimationFrame(function(){window.scrollTo({top:y});});}
@@ -1263,6 +1291,7 @@ function snapshot(scrollVal){
   return {view:state.view,sub:Object.assign({},state.sub),kind:state.kind,
     szCat:state.szCat,homeGroup:state.homeGroup,query:state.query,
     sheet:currentSheet,detailKey:detailKey,detailList:detailListId,
+    poster:posterViewerOpen?{src:posterViewerSrc,title:posterViewerTitle}:null,
     scroll:(scrollVal!=null?scrollVal:window.scrollY)};
 }
 function histCall(fn){if(!historyOk)return false;try{fn();return true;}catch(e){historyOk=false;return false;}}
@@ -1291,6 +1320,8 @@ function applySnapshot(snap){
   }else{
     closeSheetsDirect();restoreScroll(snap.scroll||0);
   }
+  if(snap.poster&&snap.poster.src)openPosterViewer(snap.poster.src,snap.poster.title,{skipHistory:true});
+  else closePosterViewerDirect();
 }
 function manualPop(target){
   if(navStack[navIndex])navStack[navIndex].scroll=window.scrollY;
@@ -1338,11 +1369,63 @@ function initHistory(){
 
 var $=function(s){return document.querySelector(s);};
 var viewEl=$("#view"), toastTimer=null, _lastViewHTML=null;
-function setViewHTML(html){if(html===_lastViewHTML)return;_lastViewHTML=html;viewEl.innerHTML=html;}
+/* 平台胶囊条横滑位置按页记住（国内/海外/动漫各一份）：点平台/切类型/8分筛选
+   都会整页重渲染，chips 条是新建的 DOM，不保存 scrollLeft 就会跳回开头，
+   每次都要重新滑。重渲染前保存、渲染后原样恢复，选中平台保持在原位。 */
+var chipsScroll={};
+function saveChipsScroll(){
+  var bar=viewEl.querySelector(".chips[data-chips-group]");
+  if(bar)chipsScroll[bar.dataset.chipsGroup]=bar.scrollLeft;
+}
+function restoreChipsScroll(group){
+  var bar=viewEl.querySelector('.chips[data-chips-group="'+group+'"]');
+  if(!bar)return;
+  var x=chipsScroll[group];
+  if(typeof x==="number"&&isFinite(x))bar.scrollLeft=x;
+  /* 选中平台若不在可视区（点开选择面板选的、或从总览完整榜进来的），
+     只做最小幅度的滚动把它露出来，绝不滚回开头 */
+  var chip=bar.querySelector(".chip.on");
+  if(chip&&bar.clientWidth>0){
+    var l=chip.offsetLeft,r=l+chip.offsetWidth;
+    if(l<bar.scrollLeft)bar.scrollLeft=Math.max(0,l-8);
+    else if(r>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=r-bar.clientWidth+8;
+  }
+  chipsScroll[group]=bar.scrollLeft;
+}
+viewEl.addEventListener("scroll",function(e){
+  var bar=e.target;
+  if(bar&&bar.classList&&bar.classList.contains("chips")&&bar.dataset.chipsGroup)
+    chipsScroll[bar.dataset.chipsGroup]=bar.scrollLeft;
+},{passive:true,capture:true});
+function setViewHTML(html){if(html===_lastViewHTML)return;saveChipsScroll();_lastViewHTML=html;viewEl.innerHTML=html;}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function toast(msg){var t=$("#toast");t.textContent=msg;t.classList.add("show");
   clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},2200);}
-function posterUrl(p,size){if(!p)return "";p=String(p).trim();if(p.indexOf("//")===0)return "https:"+p;if(/^https?:/.test(p))return p.replace(/^http:/,"https:");if(p.indexOf("data:")===0||p.indexOf("assets/")===0)return p;return "https://image.tmdb.org/t/p/"+(size||"w342")+p;}
+/* 海报清晰度：卡片显示约 110 CSS px、高清屏需约 330 物理 px。
+   TMDB 默认 w342；国内平台全 URL 按图床规则升档（实测）：
+   爱奇艺原图只有 120x160，拼尺寸后缀升 360x480（详情 480x640）；
+   B站原图 PNG 又大又重，拼 @480w 转 WebP（详情 @672w）；
+   优酷 alicdn 原图 732px/483KB，OSS 缩 360 WebP 约 22KB；
+   OMDb 亚马逊图 SX300 升 SX500。腾讯 350/芒果 342 本就够，不动。 */
+function posterUrl(p,size){if(!p)return "";p=String(p).trim();if(p.indexOf("//")===0)p="https:"+p;
+  if(p.indexOf("data:")===0||p.indexOf("assets/")===0)return p;
+  if(!/^https?:/.test(p))return "https://image.tmdb.org/t/p/"+(size||"w342")+p;
+  p=p.replace(/^http:/,"https:");
+  var big=(size==="w500"||size==="w780"||size==="w1280"),small=(size==="w185");
+  if(/iqiyipic\.com\//.test(p)&&/\.jpe?g($|\?)/i.test(p)){
+    var dim=small?"_180_240":big?"_480_640":"_360_480";
+    return p.replace(/_\d+_\d+(\.jpe?g)/i,"$1").replace(/(\.jpe?g)/i,dim+"$1");}
+  if(/hdslb\.com\//.test(p)&&p.indexOf("@")<0&&/\.(png|jpe?g|webp)($|\?)/i.test(p))
+    return p.split("?")[0]+(small?"@240w_320h_1c.webp":big?"@672w_1008h_1c.webp":"@480w_640h_1c.webp");
+  if(/liangcang-material\.alicdn\.com\//.test(p)&&p.indexOf("x-oss-process")<0)
+    return p.split("?")[0]+"?x-oss-process=image/resize,w_"+(small?240:big?500:360)+"/format,webp/quality,q_82";
+  if(/media-amazon\.com\//.test(p))return p.replace(/_S[XY]\d+(?=[._])/,"_SX"+(small?185:500));
+  return p;}
+/* TMDB 图给 srcset 按屏密度选档；非 TMDB 路径返回空串不加属性 */
+function posterSrcset(p,sizes){if(!p||/^https?:|^\/\/|^data:/.test(String(p).trim()))return "";
+  return ' srcset="'+esc(posterUrl(p,"w342"))+' 342w,'+esc(posterUrl(p,"w500"))+' 500w" sizes="'+sizes+'"';}
+function backdropSrcset(p){if(!p||/^https?:|^\/\/|^data:/.test(String(p).trim()))return "";
+  return ' srcset="'+esc(posterUrl(p,"w780"))+' 780w,'+esc(posterUrl(p,"w1280"))+' 1280w" sizes="100vw"';}
 function parseDate(s){if(!s)return null;var d=new Date(String(s).replace(" ","T"));return isNaN(d)?null:d;}
 function fmtDate(s){var d=parseDate(s);if(!d)return s||"";
   return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
@@ -1707,8 +1790,18 @@ function ratingFilter(items){
   if(!state.rating8)return items;
   return items.filter(function(it){var r=ratingOf(it);return r!=null&&r>=8;});
 }
-function ratingChipHTML(){
-  return '<button class="chip'+(state.rating8?" on":"")+'" data-rating8 aria-pressed="'+(!!state.rating8)+'">★ 8分以上</button>';
+/* 8分按钮只在真能筛的地方出现：当前榜有8分以上的、且也有8分以下/无分的
+   （没8分的榜点了只会变空、全8分的榜点了没变化，都不显示）。
+   例外：筛选已开启时保留，用来关闭——否则榜单被筛空后没出口关掉。 */
+function ratingChipHTML(items){
+  if(items&&!state.rating8){
+    var hi=false,lo=false;
+    for(var i=0;i<items.length;i++){var r=ratingOf(items[i]);
+      if(r!=null&&r>=8)hi=true;else lo=true;
+      if(hi&&lo)break;}
+    if(!(hi&&lo))return "";
+  }
+  return '<button class="chip rating-chip'+(state.rating8?" on":"")+'" data-rating8 aria-pressed="'+(!!state.rating8)+'">★ 8分以上</button>';
 }
 /* Trakt 已看集合：TMDB 编号 + 中文名，榜单卡片打勾用 */
 var _watchedSet=null,_watchedSetAt=0;
@@ -1759,7 +1852,7 @@ function cardHTML(it,opts){
     +((!opts.hideRank&&rankNum)?' data-rank="'+rankNum+'"':"")+' aria-label="'
     +esc((opts.hideRank?"":"第"+rankNum+"名 ")+it.title+(badge?"（"+badge+"）":"")+(watched?"（已看）":""))+'">'
     +'<div class="poster'+(opts.hideRank?" no-rank":"")+'"><div class="noimg">'+esc(it.title)+'</div>'
-    +(it.posterPath?'<img referrerpolicy="no-referrer" loading="lazy" decoding="async" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")
+    +(it.posterPath?'<img referrerpolicy="no-referrer" loading="lazy" decoding="async" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'"'+posterSrcset(it.posterPath,"(max-width:640px) 34vw,18vw")+' onerror="this.remove()">':"")
     +(opts.hideRank?"":'<span class="rank'+((rankNum<=3)?" r"+rankNum:"")+'" title="第'+rankNum+'名">'+rankNum+'</span>')
     +(watched?'<span class="watched-badge" title="Trakt 已看">✓</span>':"")
     +(opts.countBadge?'<span class="count-badge">'+esc(opts.countBadge)+'</span>'
@@ -1810,9 +1903,9 @@ function resolveListId(sub,kind){
   var m=KIND_LISTS[sub];if(!m)return sub;
   return m[kind]||m.tv||m.anime||m[Object.keys(m)[0]];
 }
-var HOME_GROUPS=["全部","综合","国内平台","海外平台","动漫","电影","综艺","神作"];
-/* 总览：全局电视剧/电影模式 + 每平台单独切换（点平台旁按钮只切该区） */
-var homeMode="tv",homeKind={};
+var HOME_GROUPS=["全部","综合","国内平台","电影","海外平台","动漫","综艺","神作"];
+/* 总览：每平台单独切换（点平台旁按钮只切该区），默认电视剧 */
+var homeKind={};
 var homeSpy=null,spyLockUntil=0,_barTouching=false,_barMomentumUntil=0;
 var _jumpGroup=null,_jumpTimer=0,_jumpAligns=0,_jumpLastY=-1,_jumpStable=0;
 function cancelJumpLock(){_jumpGroup=null;spyLockUntil=0;
@@ -1837,7 +1930,7 @@ function setHomeGroupUI(g){
   scrollActiveChip();
 }
 function jumpOffset(){
-  var hd=document.querySelector("header"),bar=document.querySelector(".home-groups");
+  var hd=document.querySelector("header"),bar=document.querySelector(".home-groups-wrap")||document.querySelector(".home-groups");
   return (hd?hd.offsetHeight:115)+(bar?bar.offsetHeight:58)+12;
 }
 function syncJumpOffset(){
@@ -1997,19 +2090,16 @@ function renderHome(){
   var g=HOME_GROUPS.indexOf(state.homeGroup)>=0?state.homeGroup:"全部";
   function groupChip(x){
     return '<button class="chip'+(g===x?" on":"")+'" role="tab" aria-selected="'+(g===x)+'" data-home-group="'+x+'">'+x+'</button>';}
-  var html='<div class="home-groups" role="tablist" aria-label="总览分区直达">'
-    +groupChip(HOME_GROUPS[0])+ratingChipHTML()+HOME_GROUPS.slice(1).map(groupChip).join("")
-    +'</div>'
+  /* 8分不进分组横滑序列：固定在分组条右侧空位，滑分组时始终可见、一眼能点 */
+  var html='<div class="home-groups-wrap"><div class="home-groups" role="tablist" aria-label="总览分区直达">'
+    +HOME_GROUPS.map(groupChip).join("")
+    +'</div>'+ratingChipHTML([].concat.apply([],Object.keys(LISTS).map(function(k){return LISTS[k].items||[];})))+'</div>'
     /* 本周新上线/即将开播：总览最顶部紧凑条，默认收起两格并排，不挡榜单 */
-    +miniFreshUpcomingHTML()
-    /* 全局切换：一次把所有平台区切到电视剧或电影；每区标题旁也可单独切 */
-    +'<div class="home-mode"><span class="lbl">平台榜</span>'
-    +'<span class="kind-toggle" role="tablist" aria-label="全局电视剧电影切换">'
-    +'<button data-home-mode="tv" class="'+(homeMode==="tv"?"on":"")+'" aria-selected="'+(homeMode==="tv")+'">电视剧</button>'
-    +'<button data-home-mode="movie" class="'+(homeMode==="movie"?"on":"")+'" aria-selected="'+(homeMode==="movie")+'">电影</button></span>'
-    +'</div>';
-  /* 固定顺序：综合热播第一→腾讯→爱奇艺→优酷→芒果→B站→豆瓣→Netflix→HBO Max→Disney+
-     →国创→日番→电影→综艺；本周/即将折叠在平台后、神作前。平台区带电视剧/电影切换，
+    +miniFreshUpcomingHTML();
+  /* 按使用频率排：搜索(顶栏常驻)→本周新上线/即将开播(紧凑条)→综合热播→国内平台
+     (腾讯→爱奇艺→优酷→芒果→B站，平台固定顺序不变)→电影热榜→海外平台
+     (Netflix→HBO Max→Disney+)→国创→日番→综艺→豆瓣热榜→神作专区(最后追加)。
+     高频在前、低频靠后；平台区带电视剧/电影切换，
      电影电视剧绝不混排；每区 TOP10 横条，卡片严格按名次 1,2,3… 从左到右。 */
   var secs=[
     {title:"综合热播",list:"guduo-tv",goto:"domestic:guduo-tv",group:"综合"},
@@ -2018,14 +2108,14 @@ function renderHome(){
     {title:"优酷",base:"yk",gotoView:"domestic",group:"国内平台",color:PLAT.yk.color},
     {title:"芒果TV",base:"mgtv",gotoView:"domestic",group:"国内平台",color:PLAT.mgtv.color},
     {title:"B站",base:"bili",gotoView:"domestic",group:"国内平台",color:PLAT.bili.color},
-    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台"},
+    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影"},
     {title:"Netflix",base:"netflix",gotoView:"overseas",group:"海外平台",color:PLAT.netflix.color},
     {title:"HBO Max",base:"hbo",gotoView:"overseas",group:"海外平台",color:PLAT.hbo.color},
     {title:"Disney+",base:"disney",gotoView:"overseas",group:"海外平台",color:PLAT.disney.color},
     {title:"国创动漫",list:"guochuang",goto:"anime:guochuang",group:"动漫"},
     {title:"日番",list:"rifan",goto:"anime:rifan",group:"动漫"},
-    {title:"电影热榜",list:"guduo-movie",goto:"domestic:guduo-movie",group:"电影"},
-    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺"}
+    {title:"综艺热榜",list:"guduo-show",goto:"domestic:guduo-show",group:"综艺"},
+    {title:"豆瓣热榜",list:"douban-tv",goto:"domestic:douban-tv",group:"国内平台"}
   ];
   var anchored={};
   secs.forEach(function(sec){
@@ -2036,7 +2126,7 @@ function renderHome(){
       var avail=["tv","movie","anime"].filter(kindHas);
       if(!avail.length)return;
       var cur=homeKind[sec.base];
-      if(avail.indexOf(cur)<0)cur=avail.indexOf(homeMode)>=0?homeMode:avail[0];
+      if(avail.indexOf(cur)<0)cur=avail.indexOf("tv")>=0?"tv":avail[0];
       homeKind[sec.base]=cur;
       listId=kinds[cur];
       goto=sec.gotoView+":"+sec.base+":"+cur;
@@ -2068,7 +2158,7 @@ function renderHome(){
           return cardHTML(it,{listId:listId,rank:i+1,sub:epStatus(it)});}).join("")+'</div>'
       +'</section>';
   });
-  var sz=ratingFilter(shenzuoItems());
+  var sz=shenzuoItems(); /* 神作都是高分，不受8分筛选 */
   if(sz.length)html+='<section class="home-sec" id="home-sec-shenzuo" data-group-anchor="神作">'
     +'<div class="home-sec-head"><span class="dot" style="background:#e8e8ec"></span><h2>♛ 神作专区</h2>'
     +'<button class="more" data-goto="shenzuo">完整榜 ›</button></div>'
@@ -2090,7 +2180,8 @@ function emptyHTML(big,small){
 function listHTML(list){
   if(!list||!list.items.length)return emptyHTML("这个榜暂时没数据","");
   var allItems=ratingFilter(list.items).slice().sort(function(a,b){return a.rank-b.rank;});
-  if(!allItems.length)return emptyHTML("没有 8 分以上的","");
+  if(!allItems.length)return emptyHTML("没有 8 分以上的","这个榜当前没有达到 8 分的")
+    +'<div style="text-align:center;margin-top:14px"><button class="chip" data-rating8>关闭筛选看全部</button></div>';
   var shown=Math.min(allItems.length,LIST_SHOWN[list.id]||30);
   var items=allItems.slice(0,shown);
   var podium=items.slice(0,3),rest=items.slice(3);
@@ -2118,8 +2209,10 @@ function renderGroup(group){
   }else{
     curTitle=LISTS[sub]?LISTS[sub].title:"榜单";
   }
-  var html='<div class="page-top"><h2 class="page-title">'+esc(curTitle)+'</h2></div>'
-    +'<div class="chips-wrap"><div class="chips">'+ratingChipHTML()+chips+'</div>'
+  var html='<div class="page-top"><h2 class="page-title">'+esc(curTitle)+'</h2>'
+    +ratingChipHTML(LISTS[listId]?LISTS[listId].items:[])+'</div>'
+    /* 8分开关放在标题行右侧、「全部」按钮正上方：借标题行空位，不占胶囊条位置、不挤平台滑动区 */
+    +'<div class="chips-wrap"><div class="chips" data-chips-group="'+esc(group)+'">'+chips+'</div>'
     +'<button class="pick-btn" data-pick-open="'+esc(group)+'" aria-haspopup="dialog" aria-label="点开选择全部">'
     +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>全部</button></div>';
   if(kindAvail.length>1){
@@ -2132,6 +2225,7 @@ function renderGroup(group){
   }
   html+=listHTML(LISTS[listId]);
   setViewHTML(html);
+  restoreChipsScroll(group);
 }
 
 /* 平台点开选择面板：不用横滑找，点「全部」弹出网格直选 */
@@ -2288,12 +2382,12 @@ function renderShenzuo(){
     if(kind==="电影")return it.kind==="电影"||it.kind==="动画电影";
     return it.kind==="动漫"||it.kind==="动画电影";
   }
-  var allItems=shenzuoItems(),all=ratingFilter(allItems.filter(inKind));
+  var allItems=shenzuoItems(),all=allItems.filter(inKind); /* 神作都是高分，不搞8分筛选 */
   var html='<div class="page-top"><h2 class="page-title">♛ 神作专区</h2></div>'
     +'<div class="toggle" role="tablist">'
     +["全部","剧集","电影","动漫"].map(function(c){
       return '<button data-szcat="'+c+'" class="'+(kind===c?"on":"")+'">'+c+'</button>';}).join("")
-    +'</div> '+ratingChipHTML();
+    +'</div>';
   var shown=0;
   SZ_SECTIONS.forEach(function(sec){
     var items=all.filter(function(it){return it.szSection===sec.name;})
@@ -2867,7 +2961,7 @@ var EXT_LOADERS={
       return ((d&&d.list)||[]).filter(function(x){return yearOk(x.air_date);}).slice(0,20).map(function(x){
         return extItem({title:x.name_cn||x.name,origTitle:x.name_cn?x.name:"",
           mediaType:"tv",kind:"动漫",releaseDate:x.air_date||"",
-          posterPath:((x.images&&(x.images.common||x.images.large))||"").replace(/^http:/,"https:"),
+          posterPath:((x.images&&(x.images.large||x.images.common))||"").replace(/^http:/,"https:"),
           rating:(x.rating&&x.rating.score)||null,description:x.summary||""});});});
   },
   tvmaze:function(q){
@@ -2877,7 +2971,7 @@ var EXT_LOADERS={
       return (d||[]).map(function(x){return x.show;}).filter(function(x){
         return x&&yearOk(x.premiered);}).slice(0,20).map(function(x){
         return extItem({title:x.name,mediaType:"tv",kind:"剧集",
-          releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.medium||x.image.original))||"",
+          releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.original||x.image.medium))||"",
           rating:(x.rating&&x.rating.average)||null,
           genre:(x.genres||[]).join(" / "),
           description:String(x.summary||"").replace(/<[^>]+>/g,"")});});});
@@ -3127,19 +3221,20 @@ function openDetail(k,listId,opts){
   if(it.origTitle)rows.push(["原名",esc(it.origTitle)]);
   var meta=[it.releaseDate?fmtDate(it.releaseDate).slice(0,4):"",it.genre,epTextNorm(it.episodeText)].filter(Boolean).join(" · ");
   /* 顶部背景：优先 backdrop 横图，缺失（或横图加载失败）时退回海报模糊垫底 */
-  var bdPoster=it.posterPath?posterUrl(it.posterPath):"";
+  var bdPoster=it.posterPath?posterUrl(it.posterPath,"w500"):"";
   var bdSrc=it.backdropPath?posterUrl(it.backdropPath,"w780"):bdPoster;
   var bdFallback=(it.backdropPath&&bdPoster)?bdPoster:"";
   var bdHTML='<div class="backdrop'+(it.backdropPath?"":" backdrop-poster")+'">'
-    +(bdSrc?'<img referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(bdSrc)+'"'
+    +(bdSrc?'<img referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(bdSrc)+'"'+(it.backdropPath?backdropSrcset(it.backdropPath):"")
       +(bdFallback?' data-fb="'+esc(bdFallback)+'"':"")
       +' onerror="if(this.dataset.fb){this.src=this.dataset.fb;delete this.dataset.fb;this.parentNode.classList.add(\'backdrop-poster\')}else{this.remove()}">':"")
     +'</div>';
   sheet.innerHTML='<div class="sheet-bar"><button class="sheet-back" data-sheet-back aria-label="返回上一页">‹ 返回</button><i></i><button class="sheet-close" data-sheet-close aria-label="关闭详情">✕</button></div>'
     +bdHTML
     +'<div class="sheet-body"><div class="sheet-top">'
-    +'<div class="poster"><div class="noimg">'+esc(it.title)+'</div>'
-    +(it.posterPath?'<img referrerpolicy="no-referrer" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")+'</div>'
+    +'<div class="poster"'+(it.posterPath?' data-poster-zoom="'+esc(posterUrl(it.posterPath,"w780"))+'" data-poster-title="'+esc(it.title)+'" role="button" tabindex="0" aria-label="放大查看海报" title="点按放大海报"':"")+'>'
+    +'<div class="noimg">'+esc(it.title)+'</div>'
+    +(it.posterPath?'<img referrerpolicy="no-referrer" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath,"w500"))+'"'+posterSrcset(it.posterPath,"104px")+' onerror="this.remove()">':"")+'</div>'
     +'<div><h3>'+esc(it.title)+'</h3><div class="meta-line">'+esc(meta)+'</div></div></div>'
     +'<button class="fav-btn'+(fav?" on":"")+'" data-sheet-fav="'+esc(k)+'">'+(fav?"★ 已收藏 · 点按取消":"☆ 收藏追更")+'</button>'
     +'<div class="ext-links">'
@@ -3156,6 +3251,7 @@ function openDetail(k,listId,opts){
   if(!opts||!opts.skipHistory)commitNav("push");
 }
 function closeSheetsDirect(){
+  closePosterViewerDirect();
   mask.classList.remove("show");sheet.classList.remove("show");
   document.body.style.overflow="";detailKey=null;currentSheet=null;
   if(detailReturnScroll!=null){var y=detailReturnScroll;detailReturnScroll=null;restoreScroll(y);}
@@ -3163,7 +3259,8 @@ function closeSheetsDirect(){
 mask.addEventListener("click",requestCloseSheets);
 document.addEventListener("keydown",function(e){
   if(e.key!=="Escape")return;
-  if(currentSheet)requestCloseSheets();
+  if(posterViewerOpen)requestClosePosterViewer();
+  else if(currentSheet)requestCloseSheets();
   else if(state.query.trim())goBackOne();
 });
 [sheet].forEach(function(el){
@@ -3174,6 +3271,115 @@ document.addEventListener("keydown",function(e){
     if(e.touches[0].clientY-startY>90){requestCloseSheets();startY=null;}
   },{passive:true});
 });
+
+
+/* ---------- 海报全屏放大 ---------- */
+var posterViewer=$("#posterViewer"),pvImg=posterViewer.querySelector("img");
+var pvScale=1,pvX=0,pvY=0,pvPointers={},pvPinch=null,pvPan=null,pvTap=null,pvMoved=false;
+function pvApply(animate){
+  pvImg.style.transition=animate?"transform .3s cubic-bezier(.32,.72,.24,1)":"none";
+  pvImg.style.transform="translate(-50%,-50%) translate("+pvX+"px,"+pvY+"px) scale("+pvScale+")";
+}
+function pvClamp(){
+  var w=pvImg.offsetWidth*pvScale,h=pvImg.offsetHeight*pvScale;
+  var mx=Math.max(0,(w-window.innerWidth)/2),my=Math.max(0,(h-window.innerHeight)/2);
+  pvX=Math.max(-mx,Math.min(mx,pvX));pvY=Math.max(-my,Math.min(my,pvY));
+}
+function pvReset(animate){pvScale=1;pvX=0;pvY=0;pvApply(animate);}
+function openPosterViewer(src,title,opts){
+  if(!src)return;
+  posterViewerSrc=src;posterViewerTitle=title||"";
+  pvImg.alt=(title||"")+" 海报大图";
+  if(pvImg.getAttribute("src")!==src)pvImg.src=src;
+  pvReset(false);
+  posterViewer.classList.add("show");posterViewerOpen=true;
+  document.body.style.overflow="hidden";
+  if(!opts||!opts.skipHistory)commitNav("push");
+}
+function closePosterViewerDirect(){
+  posterViewer.classList.remove("show");posterViewerOpen=false;
+  pvPointers={};pvPinch=null;pvPan=null;pvTap=null;
+  if(!currentSheet)document.body.style.overflow="";
+}
+function requestClosePosterViewer(){
+  if(posterViewerOpen&&navIndex>0){goBackOne();return;}
+  closePosterViewerDirect();commitNav("replace");
+}
+posterViewer.querySelector(".pv-close").addEventListener("click",function(e){
+  e.stopPropagation();requestClosePosterViewer();
+});
+function pvZoomAt(cx,cy,target){
+  target=Math.max(1,Math.min(4,target));
+  var k=target/pvScale;
+  pvX=cx-window.innerWidth/2-(cx-window.innerWidth/2-pvX)*k;
+  pvY=cy-window.innerHeight/2-(cy-window.innerHeight/2-pvY)*k;
+  pvScale=target;if(pvScale<=1.01){pvScale=1;pvX=0;pvY=0;}
+  pvClamp();pvApply(true);
+}
+posterViewer.addEventListener("pointerdown",function(e){
+  if(e.target.closest(".pv-close"))return;
+  try{posterViewer.setPointerCapture&&posterViewer.setPointerCapture(e.pointerId);}catch(err){}
+  pvPointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  pvMoved=false;
+  var pts=Object.values(pvPointers);
+  if(pts.length===2){
+    pvPinch={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),scale:pvScale,
+      cx:(pts[0].x+pts[1].x)/2,cy:(pts[0].y+pts[1].y)/2,x:pvX,y:pvY};
+    pvPan=null;pvTap=null;
+  }else if(pts.length===1){
+    pvPan={x:e.clientX,y:e.clientY,px:pvX,py:pvY,t:Date.now()};
+  }
+});
+posterViewer.addEventListener("pointermove",function(e){
+  if(!pvPointers[e.pointerId])return;
+  pvPointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var pts=Object.values(pvPointers);
+  if(pvPinch&&pts.length===2){
+    var d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    var cx=(pts[0].x+pts[1].x)/2,cy=(pts[0].y+pts[1].y)/2;
+    pvScale=Math.max(1,Math.min(4,pvPinch.scale*d/Math.max(1,pvPinch.d)));
+    var k=pvScale/pvPinch.scale;
+    pvX=cx-window.innerWidth/2-(pvPinch.cx-window.innerWidth/2-pvPinch.x)*k;
+    pvY=cy-window.innerHeight/2-(pvPinch.cy-window.innerHeight/2-pvPinch.y)*k;
+    if(pvScale<=1.01){pvScale=1;pvX=0;pvY=0;}
+    pvClamp();pvApply(false);pvMoved=true;
+  }else if(pvPan&&pts.length===1){
+    var dx=e.clientX-pvPan.x,dy=e.clientY-pvPan.y;
+    if(Math.abs(dx)+Math.abs(dy)>8)pvMoved=true;
+    if(pvScale>1){pvX=pvPan.px+dx;pvY=pvPan.py+dy;pvClamp();pvApply(false);}
+    else if(dy>0){pvY=dy*.55;pvApply(false);} /* 未放大时下拉跟手，松手关 */
+  }
+});
+function pvPointerEnd(e){
+  var wasPinch=!!pvPinch;
+  delete pvPointers[e.pointerId];
+  if(Object.keys(pvPointers).length<2)pvPinch=null;
+  if(Object.keys(pvPointers).length>0)return;
+  if(!wasPinch&&pvPan){
+    var dx=e.clientX-pvPan.x,dy=e.clientY-pvPan.y;
+    var quick=Date.now()-pvPan.t<350;
+    if(pvScale<=1&&dy>90&&Math.abs(dy)>Math.abs(dx)){pvPan=null;requestClosePosterViewer();return;}
+    if(!pvMoved&&quick){
+      var now=Date.now();
+      if(pvTap&&now-pvTap.t<320&&Math.hypot(e.clientX-pvTap.x,e.clientY-pvTap.y)<40){
+        pvTap=null;pvZoomAt(e.clientX,e.clientY,pvScale>1?1:2.5);pvPan=null;return;
+      }
+      pvTap={t:now,x:e.clientX,y:e.clientY};
+      /* 单击空白关闭：等双击判定窗口过了再关，点在图上不关 */
+      var r=pvImg.getBoundingClientRect();
+      var onImg=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+      if(!onImg&&pvScale<=1)setTimeout(function(){if(pvTap&&posterViewerOpen)requestClosePosterViewer();},330);
+    }else if(pvScale<=1){pvReset(true);}
+  }
+  pvPan=null;
+}
+posterViewer.addEventListener("pointerup",pvPointerEnd);
+posterViewer.addEventListener("pointercancel",pvPointerEnd);
+posterViewer.addEventListener("wheel",function(e){
+  e.preventDefault();
+  pvZoomAt(e.clientX,e.clientY,pvScale*(e.deltaY<0?1.18:0.85));
+},{passive:false});
+posterViewer.addEventListener("dblclick",function(e){e.preventDefault();});
 
 /* ---------- favorites ---------- */
 function toggleFav(k,listId){
@@ -3217,9 +3423,6 @@ viewEl.addEventListener("click",function(e){
   if(star){e.stopPropagation();toggleFav(star.dataset.star,star.dataset.list);return;}
   var hg=e.target.closest("[data-home-group]");
   if(hg){jumpHomeGroup(hg.dataset.homeGroup);return;}
-  var hm=e.target.closest("[data-home-mode]");
-  if(hm){homeMode=hm.dataset.homeMode;homeKind={};
-    var y1=window.scrollY;render();window.scrollTo({top:y1});return;}
   var hk=e.target.closest("[data-home-kind]");
   if(hk){var hp=hk.dataset.homeKind.split(":");homeKind[hp[0]]=hp[1];
     var y2=window.scrollY;render();window.scrollTo({top:y2});return;}
@@ -3367,6 +3570,8 @@ viewEl.addEventListener("keydown",function(e){
     {displayRank:card.dataset.rank?parseInt(card.dataset.rank,10):null});
 });
 sheet.addEventListener("click",function(e){
+  var pz=e.target.closest("[data-poster-zoom]");
+  if(pz){openPosterViewer(pz.dataset.posterZoom,pz.dataset.posterTitle);return;}
   if(e.target.closest("[data-sheet-back]")||e.target.closest("[data-sheet-close]")){requestCloseSheets();return;}
   var b=e.target.closest("[data-sheet-fav]");if(b)toggleFav(b.dataset.sheetFav,"");
 });

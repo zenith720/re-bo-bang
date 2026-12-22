@@ -1327,7 +1327,7 @@ function buildData(d){
   /* 全局搜索索引：每部剧在哪些榜第几名 */
   Object.keys(LISTS).forEach(function(id){var L=LISTS[id];
     L.items.forEach(function(it){var k=keyOf(it);
-      OCC[k]=OCC[k]||[];OCC[k].push({listId:id,listTitle:L.title,rank:it.rank,group:L.group||"overseas"});});});
+      OCC[k]=OCC[k]||[];OCC[k].push({listId:id,listTitle:L.title,rank:it.rank,group:L.group||"domestic"});});});
   shenzuoItems().forEach(function(it){SEARCH_POOL.push(it);notePlatform(it,it.platform);
     var k=keyOf(it);OCC[k]=OCC[k]||[];
     OCC[k].push({listId:"shenzuo",listTitle:"神作专区·"+it.szSection,rank:it.szRank,group:"shenzuo"});});
@@ -1498,6 +1498,12 @@ function findItem(k,listId){
   if(SEARCH_INDEX_ITEMS[k])return SEARCH_INDEX_ITEMS[k];
   var th=tmdbHitsCache[state.query.trim()]||[];
   var tHit=th.filter(function(it){return keyOf(it)===k;})[0];if(tHit)return tHit;
+  var srcs=["bgm","tvmaze","trakt","omdb"];
+  for(var si=0;si<srcs.length;si++){
+    var eh=(extCache[srcs[si]][state.query.trim()]||[])
+      .filter(function(it){return keyOf(it)===k;})[0];
+    if(eh)return eh;
+  }
   if(favs[k])return favs[k].item;
   return null;
 }
@@ -2414,6 +2420,103 @@ function loadTmdbSearch(q){
     if(state.query.trim()===q)renderSearch();
   });
 }
+
+/* ---------- 多源搜索：Bangumi / TVMaze / Trakt / OMDb（与片库+TMDB 并行，任一失败不拖垮其他） ---------- */
+var extCache={bgm:{},tvmaze:{},trakt:{},omdb:{}},extSearching={},extErr={};
+var EXT_LABEL={bgm:"Bangumi",tvmaze:"TVMaze",trakt:"Trakt",omdb:"OMDb"};
+var omdbKeyMsg="",omdbKeyEditing=false;
+function omdbKey(){try{return localStorage.getItem("rb-omdb-key")||"";}catch(e){return "";}}
+function fetchTimeout(url,opts,ms){
+  opts=opts||{};
+  if(typeof AbortController==="undefined")return fetch(url,opts);
+  var c=new AbortController();opts.signal=c.signal;
+  var t=setTimeout(function(){c.abort();},ms||8000);
+  return fetch(url,opts).then(function(r){clearTimeout(t);return r;},
+    function(e){clearTimeout(t);throw e;});
+}
+function extItem(o){
+  return {title:o.title||"",origTitle:o.origTitle||"",tmdbId:null,
+    mediaType:o.mediaType||"tv",kind:o.kind||"",posterPath:o.posterPath||"",
+    backdropPath:"",rating:o.rating||null,doubanRating:null,popularity:null,
+    releaseDate:o.releaseDate||"",lastUpdateDate:"",episodeText:"",
+    description:o.description||"",teaser:"",genre:o.genre||"",region:"",
+    platform:"",_plats:[],rank:null,listTitle:"",listMaxPop:null};
+}
+function yearOk(d){var y=parseInt(String(d||"").slice(0,4),10);return y>=2020;}
+var EXT_LOADERS={
+  bgm:function(q){
+    return fetchTimeout("https://api.bgm.tv/search/subject/"+encodeURIComponent(q)
+      +"?type=2&responseGroup=large&max_results=20").then(function(r){
+      if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
+      return ((d&&d.list)||[]).filter(function(x){return yearOk(x.air_date);}).slice(0,20).map(function(x){
+        return extItem({title:x.name_cn||x.name,origTitle:x.name_cn?x.name:"",
+          mediaType:"tv",kind:"动漫",releaseDate:x.air_date||"",
+          posterPath:(x.images&&(x.images.large||x.images.common))||"",
+          rating:(x.rating&&x.rating.score)||null,description:x.summary||""});});});
+  },
+  tvmaze:function(q){
+    return fetchTimeout("https://api.tvmaze.com/search/shows?q="+encodeURIComponent(q))
+    .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
+    .then(function(d){
+      return (d||[]).map(function(x){return x.show;}).filter(function(x){
+        return x&&yearOk(x.premiered);}).slice(0,20).map(function(x){
+        return extItem({title:x.name,mediaType:"tv",kind:"剧集",
+          releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.medium||x.image.original))||"",
+          rating:(x.rating&&x.rating.average)||null,
+          genre:(x.genres||[]).join(" / "),
+          description:String(x.summary||"").replace(/<[^>]+>/g,"")});});});
+  },
+  trakt:function(q){
+    var client=(typeof traktClient==="function")?traktClient():"";
+    if(!client)return null;
+    return fetchTimeout("https://api.trakt.tv/search/movie,show?extended=full&limit=20&query="
+      +encodeURIComponent(q),{headers:{"Content-Type":"application/json",
+      "trakt-api-version":"2","trakt-api-key":client}})
+    .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
+    .then(function(d){
+      return (d||[]).filter(function(x){
+        var e=x.movie||x.show;return e&&e.year>=2020;}).slice(0,20).map(function(x){
+        var e=x.movie||x.show,isMovie=x.type==="movie";
+        return extItem({title:e.title,mediaType:isMovie?"movie":"tv",
+          kind:isMovie?"电影":"剧集",releaseDate:e.year?e.year+"-01-01":"",
+          rating:e.rating||null,description:e.overview||"",
+          genre:(e.genres||[]).join(" / ")});});});
+  },
+  omdb:function(q){
+    var key=omdbKey();if(!key)return null;
+    return fetchTimeout("https://www.omdbapi.com/?s="+encodeURIComponent(q)
+      +"&apikey="+encodeURIComponent(key))
+    .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
+    .then(function(d){
+      if(d&&d.Response==="False"&&/invalid api key/i.test(d.Error||""))
+        throw new Error("http401");
+      return ((d&&d.Search)||[]).filter(function(x){
+        return yearOk(x.Year)&&(x.Type==="movie"||x.Type==="series");}).slice(0,20).map(function(x){
+        var y=String(x.Year).slice(0,4);
+        return extItem({title:x.Title,mediaType:x.Type==="movie"?"movie":"tv",
+          kind:x.Type==="movie"?"电影":"剧集",releaseDate:y+"-01-01",
+          posterPath:x.Poster&&x.Poster!=="N/A"?x.Poster:""});});});
+  }
+};
+function loadExtSearch(q){
+  Object.keys(EXT_LOADERS).forEach(function(src){
+    var ck=src+"|"+q;
+    if(extCache[src][q]||extSearching[ck]||extErr[ck])return;
+    var p;
+    try{p=EXT_LOADERS[src](q);}catch(e){p=null;}
+    if(!p)return;
+    extSearching[ck]=1;
+    p.then(function(items){
+      extCache[src][q]=items;delete extSearching[ck];delete extErr[ck];
+      if(state.query.trim()===q)renderSearch();
+    }).catch(function(err){
+      delete extSearching[ck];
+      extErr[ck]=/http(401|403)/.test(String(err&&err.message))
+        ?EXT_LABEL[src]+" Key 无效":EXT_LABEL[src]+" 连不上";
+      if(state.query.trim()===q)renderSearch();
+    });
+  });
+}
 function renderSearch(){
   var q=state.query.trim(),ql=q.toLowerCase();
   var seenTitle={},hits=[];
@@ -2425,7 +2528,7 @@ function renderSearch(){
     if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
     hits.push(it);
   });
-  loadSearchIndex();loadTmdbSearch(q);
+  loadSearchIndex();loadTmdbSearch(q);loadExtSearch(q);
   if(SEARCH_INDEX)SEARCH_INDEX.forEach(function(x){
     if(seenTitle[x.t]){/* 已在榜单/神作命中：把片库的播出平台补到那条上 */
       var ex=hits.filter(function(h){return h.title===x.t;})[0];
@@ -2437,14 +2540,39 @@ function renderSearch(){
     if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
     seenTitle[x.t]=1;it._group="index";hits.push(it);
   });
-  (tmdbHitsCache[q]||[]).forEach(function(it){
-    if(seenTitle[it.title])return;
+  function normTitle(t){return String(t||"").toLowerCase().replace(/[\s·:：\-—_《》「」『』()（）]/g,"");}
+  function itemYear(it){var m=/^(\d{4})/.exec(String(it.releaseDate||""));return m?m[1]:"";}
+  function addExternal(it,group,label){
+    var nt=normTitle(it.title),yr=itemYear(it),dup=null;
+    for(var i=0;i<hits.length;i++){
+      var h=hits[i];
+      if(normTitle(h.title)===nt||(it.origTitle&&normTitle(h.title)===normTitle(it.origTitle))
+        ||(h.origTitle&&normTitle(h.origTitle)===nt)){
+        if(!yr||!itemYear(h)||itemYear(h)===yr){dup=h;break;}
+      }
+    }
+    if(dup){
+      if(!dup.posterPath&&it.posterPath)dup.posterPath=it.posterPath;
+      if(!dup.rating&&it.rating)dup.rating=it.rating;
+      if(!dup.releaseDate&&it.releaseDate)dup.releaseDate=it.releaseDate;
+      if(!dup.origTitle&&it.origTitle)dup.origTitle=it.origTitle;
+      if(!dup.description&&it.description)dup.description=it.description;
+      dup._srcs=dup._srcs||[];
+      if(dup._srcs.indexOf(label)<0)dup._srcs.push(label);
+      return;
+    }
     if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
-    seenTitle[it.title]=1;it._group="tmdb";hits.push(it);
+    seenTitle[it.title]=1;it._group=group;it._srcs=[label];hits.push(it);
+  }
+  (tmdbHitsCache[q]||[]).forEach(function(it){addExternal(it,"tmdb","TMDB");});
+  ["bgm","tvmaze","trakt","omdb"].forEach(function(src){
+    (extCache[src][q]||[]).forEach(function(it){addExternal(it,src,EXT_LABEL[src]);});
   });
   var GROUPS=[["domestic","国内热播榜","#2dd4a8"],["anime","动漫榜","#fb7299"],
     ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区","#e8e8ec"],
-    ["index","片库","#12b7f5"],["tmdb","TMDB","#01b4e4"]];
+    ["index","片库","#12b7f5"],["tmdb","TMDB","#01b4e4"],
+    ["bgm","Bangumi","#f09199"],["tvmaze","TVMaze","#3c948b"],
+    ["trakt","Trakt","#ed1c24"],["omdb","OMDb","#f5c518"]];
   function groupOf(it){
     if(it._group)return it._group;
     var occ=OCC[keyOf(it)]||[];
@@ -2454,7 +2582,9 @@ function renderSearch(){
   }
   function occLine(it){
     if(it._group==="index")return (it._plats||[]).join(" / ");
-    if(it._group==="tmdb")return "TMDB";
+    if(it._group==="tmdb"||it._group==="bgm"||it._group==="tvmaze"
+      ||it._group==="trakt"||it._group==="omdb")
+      return (it._srcs&&it._srcs.length)?it._srcs.join(" · "):EXT_LABEL[it._group]||"TMDB";
     var occ=(OCC[keyOf(it)]||[]).slice();
     occ.sort(function(a,b){return (a.group==="shenzuo"?1:0)-(b.group==="shenzuo"?1:0);});
     var parts=occ.slice(0,3).map(function(o){return o.listTitle+" 第"+o.rank+"名";});
@@ -2480,6 +2610,15 @@ function renderSearch(){
   if(tmdbKey()&&tmdbSearchErr[q])
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'+esc(tmdbSearchErr[q])
       +' <button data-tmdb-retry style="border:0;background:none;color:var(--accent,#2dd4a8);font-weight:700;padding:0">重试</button></div>';
+  var extBusy=Object.keys(EXT_LABEL).filter(function(src){return extSearching[src+"|"+q];});
+  if(extBusy.length)
+    html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'
+      +extBusy.map(function(src){return EXT_LABEL[src];}).join(" / ")+' 搜索中…</div>';
+  var extErrs=Object.keys(EXT_LABEL).filter(function(src){return extErr[src+"|"+q];});
+  if(extErrs.length)
+    html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'
+      +extErrs.map(function(src){return esc(extErr[src+"|"+q]);}).join("；")
+      +' <button data-ext-retry style="border:0;background:none;color:var(--accent,#2dd4a8);font-weight:700;padding:0">重试</button></div>';
   html+='<div class="ext-links" style="margin-top:20px">'
     +'<a class="ext-btn" target="_blank" rel="noopener" href="https://search.douban.com/movie/subject_search?search_text='+encodeURIComponent(q)+'">去豆瓣搜「'+esc(q)+'」›</a>'
     +(tmdbKey()?"":'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a>')+'</div>';
@@ -2492,6 +2631,15 @@ function renderSearch(){
       +'<button data-tmdb-key-save style="height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700">保存</button></div>';
   }
   if(tmdbKeyMsg)html+='<div style="margin-top:8px;font-size:13px;color:var(--muted)">'+esc(tmdbKeyMsg)+'</div>';
+  if(omdbKey()&&!omdbKeyEditing){
+    html+='<div style="margin-top:14px"><button data-omdb-key-edit style="border:0;background:none;color:var(--muted);font-size:13px;padding:0">OMDb Key 已设置 ›</button></div>';
+  }else{
+    html+='<div style="margin-top:14px;display:flex;gap:8px">'
+      +'<input id="omdbKeyInput" type="password" placeholder="OMDb Key（可选，填一次存本机）" value="'+esc(omdbKey())+'" '
+      +'style="flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 12px;font-size:13px">'
+      +'<button data-omdb-key-save style="height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700">保存</button></div>';
+  }
+  if(omdbKeyMsg)html+='<div style="margin-top:8px;font-size:13px;color:var(--muted)">'+esc(omdbKeyMsg)+'</div>';
   viewEl.innerHTML=html;
 }
 function render(){
@@ -2695,6 +2843,32 @@ viewEl.addEventListener("click",function(e){
       if(state.query.trim())renderSearch();
     }).catch(function(){
       tmdbKeyMsg="已保存，但验证时连不上 TMDB（网络问题）。Key 先存着，搜索时会自动重试。";
+      if(state.query.trim())renderSearch();
+    });
+    return;
+  }
+  if(e.target.closest("[data-ext-retry]")){
+    Object.keys(extErr).forEach(function(k){
+      if(k.split("|").slice(1).join("|")===state.query.trim())delete extErr[k];});
+    renderSearch();return;}
+  if(e.target.closest("[data-omdb-key-edit]")){omdbKeyEditing=true;omdbKeyMsg="";renderSearch();return;}
+  if(e.target.closest("[data-omdb-key-save]")){
+    var ok2=$("#omdbKeyInput"),okv=cleanTmdbKey(ok2?ok2.value:"");
+    if(!okv){omdbKeyMsg="还没填 Key，填好再点保存。";renderSearch();return;}
+    try{localStorage.setItem("rb-omdb-key",okv);}
+    catch(err){omdbKeyMsg="保存失败：浏览器不让存本地数据，换个浏览器或关掉无痕模式再试。";renderSearch();return;}
+    extCache.omdb={};Object.keys(extErr).forEach(function(k){
+      if(k.indexOf("omdb|")===0)delete extErr[k];});
+    omdbKeyEditing=false;omdbKeyMsg="已保存，正在验证 Key 是否有效…";renderSearch();
+    fetchTimeout("https://www.omdbapi.com/?i=tt0111161&apikey="+encodeURIComponent(okv))
+    .then(function(r){return r.json();}).then(function(d){
+      var valid=d&&d.Response==="True";
+      omdbKeyMsg=valid?"已保存，Key 有效。搜索结果会自动带 OMDb 分组。"
+        :"已保存，但 OMDb 说这个 Key 无效。检查是不是复制全了。";
+      if(!valid)omdbKeyEditing=true;
+      if(state.query.trim())renderSearch();
+    }).catch(function(){
+      omdbKeyMsg="已保存，但验证时连不上 OMDb（网络问题）。Key 先存着，搜索时会自动重试。";
       if(state.query.trim())renderSearch();
     });
     return;

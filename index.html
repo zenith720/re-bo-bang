@@ -1112,7 +1112,8 @@ function norm(raw,platformName,kindHint){
     rating:(typeof raw.rating==="number"&&raw.rating>0)?raw.rating:null,
     doubanRating:(typeof raw.doubanRating==="number")?raw.doubanRating:null,
     popularity:(typeof raw.popularity==="number"&&raw.popularity>0)?raw.popularity:null,
-    releaseDate:raw.releaseDate||"",lastUpdateDate:raw.lastUpdateDate||"",
+    releaseDate:raw.releaseDate||(raw.year&&/^\d{4}$/.test(String(raw.year))?String(raw.year)+"-01-01":""),
+    year:(raw.year&&/^\d{4}$/.test(String(raw.year)))?String(raw.year):"",lastUpdateDate:raw.lastUpdateDate||"",
     episodeText:(raw.episodeText&&!/^\d+(\.\d+)?$/.test(String(raw.episodeText)))?String(raw.episodeText):"",
     description:raw.description||"",teaser:raw.teaser||"",
     genre:raw.genreTitle||raw.genre||"",region:raw.regionTitle||raw.area||"",
@@ -1446,7 +1447,7 @@ function favHasUpdate(){
 }
 function cardHTML(it,opts){
   opts=opts||{};var k=keyOf(it),fav=!!favs[k];
-  var year=(it.releaseDate&&/^\d{4}/.test(String(it.releaseDate)))?String(it.releaseDate).slice(0,4):"—";
+  var year=(it.releaseDate&&/^\d{4}/.test(String(it.releaseDate)))?String(it.releaseDate).slice(0,4):(it.year||"—");
   var rating=it.doubanRating||it.rating;
   var ep=(opts.sub!=null?opts.sub:epStatus(it))||"—";
   var sub='<div class="meta"><div class="meta-top"><span class="m-year">'+esc(year)+'</span>'
@@ -2341,7 +2342,8 @@ function indexYearOk(x){
   if(!y){var m=/((?:19|20)\d\d)/.exec((x.t||"")+" "+(x.e||""));y=m?parseInt(m[1],10):0;}
   return y>=2020?y:0;
 }
-var tmdbHitsCache={},tmdbSearching="";
+var tmdbHitsCache={},tmdbSearching="",tmdbKeyMsg="",tmdbKeyEditing=false,tmdbSearchErr={};
+function cleanTmdbKey(v){return String(v||"").trim().replace(/^["']+|["']+$/g,"").replace(/^Bearer\s+/i,"").replace(/\s+/g,"");}
 function tmdbKey(){try{return localStorage.getItem("rb-tmdb-key")||"";}catch(e){return "";}}
 function loadSearchIndex(){
   if(SEARCH_INDEX||searchIndexLoading)return;
@@ -2363,14 +2365,16 @@ function loadSearchIndex(){
 }
 function loadTmdbSearch(q){
   var key=tmdbKey();
-  if(!key||tmdbHitsCache[q]||tmdbSearching===q)return;
+  if(!key||tmdbHitsCache[q]||tmdbSearching===q||tmdbSearchErr[q])return;
   tmdbSearching=q;
   var headers={"Accept":"application/json"},url;
   if(key.indexOf("eyJ")===0){headers["Authorization"]="Bearer "+key;
     url="https://api.themoviedb.org/3/search/multi?language=zh-CN&include_adult=false&query="+encodeURIComponent(q);}
   else url="https://api.themoviedb.org/3/search/multi?language=zh-CN&include_adult=false&api_key="
     +encodeURIComponent(key)+"&query="+encodeURIComponent(q);
-  fetch(url,{headers:headers}).then(function(r){return r.json();}).then(function(d){
+  fetch(url,{headers:headers}).then(function(r){
+    if(!r.ok)throw new Error("http"+r.status);
+    return r.json();}).then(function(d){
     tmdbHitsCache[q]=((d&&d.results)||[]).filter(function(x){
       if(x.media_type!=="tv"&&x.media_type!=="movie")return false;
       var yr=parseInt(String(x.first_air_date||x.release_date||"").slice(0,4),10);
@@ -2382,9 +2386,14 @@ function loadTmdbSearch(q){
         releaseDate:x.first_air_date||x.release_date||"",lastUpdateDate:"",
         episodeText:"",description:x.overview||"",teaser:"",genre:"",region:"",
         platform:"",_plats:[],rank:null,listTitle:"",listMaxPop:null};});
-    tmdbSearching="";
+    tmdbSearching="";delete tmdbSearchErr[q];
     if(state.query.trim()===q)renderSearch();
-  }).catch(function(){tmdbSearching="";tmdbHitsCache[q]=[];});
+  }).catch(function(err){
+    tmdbSearching="";
+    tmdbSearchErr[q]=/http(401|403)/.test(String(err&&err.message))
+      ?"TMDB Key 无效，点下方入口改 Key":"TMDB 连不上（网络问题）";
+    if(state.query.trim()===q)renderSearch();
+  });
 }
 function renderSearch(){
   var q=state.query.trim(),ql=q.toLowerCase();
@@ -2447,13 +2456,23 @@ function renderSearch(){
         +'</section>';
     });
   }
+  if(tmdbKey()&&tmdbSearching===q)
+    html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">TMDB 搜索中…</div>';
+  if(tmdbKey()&&tmdbSearchErr[q])
+    html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'+esc(tmdbSearchErr[q])
+      +' <button data-tmdb-retry style="border:0;background:none;color:var(--accent,#2dd4a8);font-weight:700;padding:0">重试</button></div>';
   html+='<div class="ext-links" style="margin-top:20px">'
     +'<a class="ext-btn" target="_blank" rel="noopener" href="https://search.douban.com/movie/subject_search?search_text='+encodeURIComponent(q)+'">去豆瓣搜「'+esc(q)+'」›</a>'
-    +'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a></div>'
-    +'<div style="margin-top:14px;display:flex;gap:8px">'
-    +'<input id="tmdbKeyInput" type="password" placeholder="TMDB Key（填一次存本机，在线搜全库）" value="'+esc(tmdbKey())+'" '
-    +'style="flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 12px;font-size:13px">'
-    +'<button data-tmdb-key-save style="height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700">保存</button></div>';
+    +(tmdbKey()?"":'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a>')+'</div>';
+  if(tmdbKey()&&!tmdbKeyEditing){
+    html+='<div style="margin-top:14px"><button data-tmdb-key-edit style="border:0;background:none;color:var(--muted);font-size:13px;padding:0">TMDB Key 已设置 ›</button></div>';
+  }else{
+    html+='<div style="margin-top:14px;display:flex;gap:8px">'
+      +'<input id="tmdbKeyInput" type="password" placeholder="TMDB Key（填一次存本机，在线搜全库）" value="'+esc(tmdbKey())+'" '
+      +'style="flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 12px;font-size:13px">'
+      +'<button data-tmdb-key-save style="height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700">保存</button></div>';
+  }
+  if(tmdbKeyMsg)html+='<div style="margin-top:8px;font-size:13px;color:var(--muted)">'+esc(tmdbKeyMsg)+'</div>';
   viewEl.innerHTML=html;
 }
 function render(){
@@ -2637,10 +2656,29 @@ viewEl.addEventListener("click",function(e){
     return;
   }
   if(e.target.closest("[data-retry-load]")){loadData(true);return;}
+  if(e.target.closest("[data-tmdb-key-edit]")){tmdbKeyEditing=true;tmdbKeyMsg="";renderSearch();return;}
+  if(e.target.closest("[data-tmdb-retry]")){
+    delete tmdbSearchErr[state.query.trim()];renderSearch();return;}
   if(e.target.closest("[data-tmdb-key-save]")){
-    var tk=$("#tmdbKeyInput");
-    try{localStorage.setItem("rb-tmdb-key",tk?tk.value.trim():"");}catch(err){}
-    tmdbHitsCache={};renderSearch();return;
+    var tk=$("#tmdbKeyInput"),kv=cleanTmdbKey(tk?tk.value:"");
+    if(!kv){tmdbKeyMsg="还没填 Key，填好再点保存。";renderSearch();return;}
+    try{localStorage.setItem("rb-tmdb-key",kv);}
+    catch(err){tmdbKeyMsg="保存失败：浏览器不让存本地数据，换个浏览器或关掉无痕模式再试。";renderSearch();return;}
+    tmdbHitsCache={};tmdbSearchErr={};tmdbKeyEditing=false;tmdbKeyMsg="已保存，正在验证 Key 是否有效…";renderSearch();
+    var vh={"Accept":"application/json"},vurl;
+    if(kv.indexOf("eyJ")===0){vh["Authorization"]="Bearer "+kv;
+      vurl="https://api.themoviedb.org/3/configuration";}
+    else vurl="https://api.themoviedb.org/3/configuration?api_key="+encodeURIComponent(kv);
+    fetch(vurl,{headers:vh}).then(function(r){
+      tmdbKeyMsg=r.ok?"已保存，Key 有效。搜索结果会自动带 TMDB 分组。"
+        :"已保存，但 TMDB 说这个 Key 无效（"+r.status+"）。检查是不是复制全了，或换 v3 API Key 再填。";
+      if(!r.ok)tmdbKeyEditing=true;
+      if(state.query.trim())renderSearch();
+    }).catch(function(){
+      tmdbKeyMsg="已保存，但验证时连不上 TMDB（网络问题）。Key 先存着，搜索时会自动重试。";
+      if(state.query.trim())renderSearch();
+    });
+    return;
   }
   if(e.target.closest("[data-rating8]")){
     state.rating8=!state.rating8;persistState();render();commitNav("replace",0);return;

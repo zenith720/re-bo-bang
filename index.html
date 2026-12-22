@@ -20,10 +20,10 @@
 <title>热播榜 · 全平台影视热榜</title>
 <style>
 :root{
-  --bg:#0a0d13; --bg2:#10141d; --card:#161b26; --card2:#1c2231;
-  --line:rgba(255,255,255,.09); --text:#f4f6fa; --sub:#aab3c2; --faint:#848d9d;
-  --accent:#ffb02e; --accent2:#ff5c39; --gold:#f5c542; --silver:#cfd6e4; --bronze:#e08a4c;
-  --ok:#3ddc97; --bad:#ff6b6b; --radius:14px;
+  --bg:#0a0d13; --bg2:#141414; --card:#1b1b1b; --card2:#222222;
+  --line:rgba(255,255,255,.09); --text:#f4f6fa; --sub:#b2b2b2; --faint:#8c8c8c;
+  --accent:#ffb02e; --accent2:#ff5c39; --gold:#f5c542; --silver:#d6d6d6; --bronze:#e08a4c;
+  --ok:#f5f5f7; --bad:#ff6b6b; --radius:14px;
   --nav-h:62px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -51,7 +51,7 @@ header{position:sticky;top:0;z-index:40;background:rgba(10,13,19,.88);backdrop-f
 @keyframes spin{to{transform:rotate(360deg)}}
 .install-btn{height:42px;padding:0 13px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));
   color:#1a1206;font-weight:700;font-size:13.5px;white-space:nowrap}
-.logo{cursor:pointer}
+.logo{cursor:default}
 .back-btn{display:none;height:44px;padding:0 14px 0 10px;border-radius:12px;background:var(--card);
   border:1px solid rgba(255,176,46,.55);color:var(--accent);font-weight:800;font-size:15.5px;white-space:nowrap;align-items:center}
 .back-btn.show{display:flex}
@@ -107,13 +107,13 @@ section{margin-top:22px}
 @keyframes posterIn{from{opacity:0}to{opacity:1}}
 .poster .noimg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
   padding:10px;text-align:center;color:var(--sub);font-size:13px;line-height:1.5;
-  background:linear-gradient(150deg,#232a3b,#141926)}
+  background:linear-gradient(150deg,#2a2a2a,#191919)}
 .rank{position:absolute;left:0;top:0;z-index:2;min-width:26px;height:26px;padding:0 6px;
   display:flex;align-items:center;justify-content:center;border-radius:0 0 10px 0;
   background:rgba(5,7,11,.8);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;
   box-shadow:0 3px 10px rgba(0,0,0,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .rank.r1{background:linear-gradient(135deg,#ffe08a,var(--gold));color:#4a3200}
-.rank.r2{background:linear-gradient(135deg,#f2f5fb,var(--silver));color:#39415a}
+.rank.r2{background:linear-gradient(135deg,#f2f5fb,var(--silver));color:#414141}
 .rank.r3{background:linear-gradient(135deg,#f3b57e,var(--bronze));color:#4a2400}
 .new-badge{position:absolute;left:0;bottom:0;z-index:2;background:var(--accent2);color:#fff;
   font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:0 8px 0 0;letter-spacing:.5px}
@@ -163,7 +163,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(13,16,23,.
 /* back to top */
 #toTop{position:fixed;right:16px;z-index:44;width:50px;height:50px;border-radius:50%;
   bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 16px);
-  background:rgba(28,34,49,.95);border:1px solid var(--line);font-size:21px;color:var(--text);
+  background:rgba(34,34,34,.95);border:1px solid var(--line);font-size:21px;color:var(--text);
   box-shadow:0 6px 20px rgba(0,0,0,.5);display:none}
 #toTop.show{display:block}
 /* ---------- detail sheet ---------- */
@@ -180,10 +180,10 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(13,16,23,.
 .sheet-bar i{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.45);display:block;flex:0 0 44px}
 .sheet-back{height:44px;padding:0 17px 0 13px;border-radius:999px;background:rgba(10,13,19,.78);border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:800;font-size:15px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .sheet-close{width:44px;height:44px;flex:0 0 44px;border-radius:50%;background:rgba(10,13,19,.78);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:17px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.sheet-back:active,.sheet-close:active{background:rgba(40,48,66,.9)}
+.sheet-back:active,.sheet-close:active{background:rgba(48,48,48,.9)}
 .backdrop{position:relative;height:190px;margin-top:-60px;background:var(--card2)}
 .backdrop img{width:100%;height:100%;object-fit:cover}
-.backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,20,29,.15),var(--bg2) 96%)}
+.backdrop::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,20,20,.15),var(--bg2) 96%)}
 .sheet-body{padding:0 18px;position:relative;margin-top:-64px;z-index:2}
 .sheet-top{display:flex;gap:14px;align-items:flex-end}
 .sheet-top .poster{width:104px;flex:0 0 104px;box-shadow:0 10px 28px rgba(0,0,0,.55)}
@@ -198,7 +198,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(13,16,23,.
 .kv .v{flex:1;min-width:0}
 .heat-bar{height:8px;border-radius:4px;background:var(--card2);margin-top:7px;overflow:hidden}
 .heat-bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
-.desc{margin-top:16px;color:#d6dbe6;font-size:14.5px;line-height:1.75;white-space:pre-wrap}
+.desc{margin-top:16px;color:#dbdbdb;font-size:14.5px;line-height:1.75;white-space:pre-wrap}
 .plat-tags{display:flex;flex-wrap:wrap;gap:7px}
 .plat-tags span{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12.5px}
 .ext-links{display:flex;gap:9px;margin-top:10px}
@@ -230,7 +230,7 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:rgba(13,16,23,.
 .steps li{margin:7px 0}
 .steps .note{color:var(--sub);font-size:13px;margin-top:12px;line-height:1.65}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 22px);
-  transform:translate(-50%,16px);z-index:70;background:#232a3b;color:var(--text);border:1px solid var(--line);
+  transform:translate(-50%,16px);z-index:70;background:#2a2a2a;color:var(--text);border:1px solid var(--line);
   padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:.25s;
   max-width:88vw;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.5)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -239,7 +239,7 @@ footer{margin-top:34px;color:var(--faint);font-size:12px;line-height:1.8;text-al
 /* ===== iOS 播放器风打磨（Rex/Noctra 视觉语言：大海报/毛玻璃/胶囊导航） ===== */
 :root{--bg:#06080d;--bg2:#0d1017;--card:rgba(255,255,255,.06);--card2:rgba(255,255,255,.1);
   --line:rgba(255,255,255,.09);--radius:16px;--nav-h:64px}
-body{background:radial-gradient(120% 480px at 50% -120px,rgba(88,110,180,.20),transparent 60%),
+body{background:radial-gradient(120% 480px at 50% -120px,rgba(255,255,255,.05),transparent 60%),
   radial-gradient(90% 380px at 90% 0,rgba(255,176,46,.07),transparent 55%),var(--bg);
   background-attachment:fixed;letter-spacing:.1px}
 .wrap{padding:0 16px}
@@ -265,16 +265,16 @@ section{margin-top:26px}
 .toggle button.on{background:#f5f5f7;color:#111;box-shadow:0 3px 10px rgba(0,0,0,.35)}
 nav{left:14px;right:14px;bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   border-radius:30px;border:1px solid rgba(255,255,255,.12);
-  background:rgba(18,21,30,.72);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);
+  background:rgba(21,21,21,.72);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);
   box-shadow:0 16px 42px rgba(0,0,0,.55);padding-bottom:0}
 .nav-in{height:60px}
 .nav-in button{min-height:60px;font-size:10.5px}
 .nav-in button.on{color:#fff}
 .nav-in button.on .ic{color:var(--accent)}
 body{padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-#toTop{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(24,28,40,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-#toast{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(32,38,54,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.sheet{border-radius:28px 28px 0 0;background:rgba(15,18,26,.94);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
+#toTop{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(28,28,28,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#toast{bottom:calc(92px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(38,38,38,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.sheet{border-radius:28px 28px 0 0;background:rgba(18,18,18,.94);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
 .fav-btn,.ext-btn,.share-row button,.more-btn{border-radius:16px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07)}
 .more-btn{color:var(--text)}
 .fav-btn.on{background:rgba(255,176,46,.16);color:var(--accent)}
@@ -283,7 +283,7 @@ body{padding-bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom
 .hero-track{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 2px 8px;margin:0 -2px}
 .hero-track::-webkit-scrollbar{display:none}
 .hero-card{position:relative;flex:0 0 92%;scroll-snap-align:center;border-radius:24px;overflow:hidden;aspect-ratio:16/10.5;
-  box-shadow:0 20px 46px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.1);cursor:pointer;background:#141926;text-align:left;padding:0}
+  box-shadow:0 20px 46px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.1);cursor:pointer;background:#191919;text-align:left;padding:0}
 @media(min-width:700px){.hero-card{flex-basis:64%}}
 .hero-card .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;filter:saturate(1.08)}
 .hero-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,.05) 34%,rgba(4,6,10,.86) 88%)}
@@ -311,38 +311,38 @@ section{margin-top:22px}
 
 /* ===== 2026-12-22 焕新：蓝黑影院底（Letterboxd 式海报为王）+ 豆瓣/猫眼分区标题与排名徽章
        + Rex/Noctra 毛玻璃胶囊导航；信息密度不变、无大海报；卡片严格等宽等高 ===== */
-:root{--bg:#0a0e14;--bg2:#10161f;--card:rgba(148,178,219,.08);--card2:rgba(148,178,219,.14);
-  --line:rgba(153,183,224,.13);--text:#eef3fa;--sub:#9fb0c3;--faint:#72859c;
+:root{--bg:#0a0e14;--bg2:#151515;--card:rgba(255,255,255,.08);--card2:rgba(255,255,255,.14);
+  --line:rgba(255,255,255,.13);--text:#f2f2f2;--sub:#adadad;--faint:#828282;
   --accent:#ffb02e;--accent2:#ff5c39;--header-h:115px;--radius:12px}
-body{background:radial-gradient(110% 420px at 50% -140px,rgba(64,110,190,.22),transparent 62%),
+body{background:radial-gradient(110% 420px at 50% -140px,rgba(255,255,255,.06),transparent 62%),
   radial-gradient(80% 340px at 92% -40px,rgba(255,176,46,.06),transparent 55%),var(--bg);
   background-attachment:fixed}
-header{background:rgba(9,13,20,.78);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
-  border-bottom:1px solid rgba(153,183,224,.12)}
+header{background:rgba(13,13,13,.78);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.12)}
 .logo{font-size:20px;letter-spacing:.4px}
 .logo em{color:var(--accent)}
 .updated{font-size:11px;color:var(--faint)}
-.search-box{background:rgba(148,178,219,.10);border:1px solid rgba(153,183,224,.10);border-radius:999px;height:44px;padding:0 6px 0 16px}
-.search-box:focus-within{border-color:rgba(255,176,46,.6);background:rgba(148,178,219,.14)}
-.icon-btn{background:rgba(148,178,219,.10);border:1px solid rgba(153,183,224,.10)}
+.search-box{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.10);border-radius:999px;height:44px;padding:0 6px 0 16px}
+.search-box:focus-within{border-color:rgba(255,176,46,.6);background:rgba(255,255,255,.14)}
+.icon-btn{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.10)}
 .install-btn{background:linear-gradient(135deg,#ffc65c,var(--accent));color:#231600;border-radius:999px;box-shadow:0 6px 18px rgba(255,176,46,.28)}
 
 /* 分区选择器：吸顶毛玻璃条，点击直达对应分区，滚动时自动高亮当前分区 */
 .home-groups{position:sticky;top:var(--header-h);z-index:35;display:flex;flex-wrap:wrap;gap:7px;
-  margin:0 -16px;padding:10px 16px;background:rgba(9,13,20,.82);
+  margin:0 -16px;padding:10px 16px;background:rgba(13,13,13,.82);
   backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
-  border-bottom:1px solid rgba(153,183,224,.10)}
+  border-bottom:1px solid rgba(255,255,255,.10)}
 .home-groups .chip{padding:8px 15px;min-height:38px;font-size:13.5px}
-.chip{background:rgba(148,178,219,.09);border:1px solid rgba(153,183,224,.10);color:var(--sub);
+.chip{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.10);color:var(--sub);
   border-radius:999px;font-weight:650;transition:background .18s ease,color .18s ease,transform .12s ease}
 .chip:active{transform:scale(.96)}
 .chip.on{background:linear-gradient(135deg,#ffc65c,var(--accent));border-color:transparent;color:#231600;
   box-shadow:0 5px 16px rgba(255,176,46,.30)}
 .chips{position:sticky;top:var(--header-h);z-index:35;margin:12px -16px 4px;padding:10px 16px;
-  background:rgba(9,13,20,.82);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
-  border-bottom:1px solid rgba(153,183,224,.10)}
-.toggle{background:rgba(148,178,219,.10);border:1px solid rgba(153,183,224,.08)}
-.toggle button.on{background:#eef3fa;color:#0d1420}
+  background:rgba(13,13,13,.82);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+  border-bottom:1px solid rgba(255,255,255,.10)}
+.toggle{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.08)}
+.toggle button.on{background:#f2f2f2;color:#131313}
 
 /* 分区标题：平台色竖条 + 标题 + 说明（单行省略）+ 完整榜胶囊，间距全站统一 */
 section{margin-top:24px;scroll-margin-top:var(--jump-offset,190px)}
@@ -353,21 +353,21 @@ section{margin-top:24px;scroll-margin-top:var(--jump-offset,190px)}
 .sec-head .hint{flex:1 1 auto;min-width:0;font-size:11.5px;color:var(--faint);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec-head .more{flex:0 0 auto;margin-left:auto;color:var(--text);font-size:12.5px;font-weight:700;
-  background:rgba(148,178,219,.12);border:1px solid rgba(153,183,224,.12);border-radius:999px;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);border-radius:999px;
   padding:7px 13px;min-height:34px;white-space:nowrap}
-.sec-head .more:active{background:rgba(148,178,219,.22)}
+.sec-head .more:active{background:rgba(255,255,255,.22)}
 @keyframes secFlash{0%{background:rgba(255,176,46,.20)}100%{background:transparent}}
 .sec-flash .sec-head{animation:secFlash 1.3s ease both}
 /* 数据没拉到的分区：标题照常在，框里给重试，不消失 */
-.sec-empty{border:1px dashed rgba(153,183,224,.28);border-radius:14px;background:rgba(148,178,219,.05);
+.sec-empty{border:1px dashed rgba(255,255,255,.28);border-radius:14px;background:rgba(255,255,255,.05);
   padding:20px 16px;text-align:center;color:var(--sub);font-size:13.5px;line-height:1.6}
 .sec-empty button{margin-top:10px;padding:9px 22px;min-height:42px;border-radius:999px;font-weight:800;font-size:14px;
   background:linear-gradient(135deg,#ffc65c,var(--accent));color:#231600}
 
 /* 卡片严格对齐：等宽、等高；标题固定两行截断，副标题固定一行省略，徽章位置/尺寸统一 */
 .card{display:flex;flex-direction:column;height:100%;text-align:left}
-.poster{flex:0 0 auto;aspect-ratio:2/3;border-radius:11px;background:#182130;
-  box-shadow:0 8px 22px rgba(0,0,0,.42),inset 0 0 0 1px rgba(190,214,245,.10)}
+.poster{flex:0 0 auto;aspect-ratio:2/3;border-radius:11px;background:#202020;
+  box-shadow:0 8px 22px rgba(0,0,0,.42),inset 0 0 0 1px rgba(255,255,255,.10)}
 .card .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
   font-size:13px;font-weight:650;line-height:1.42;height:2.84em;margin-top:8px;flex:0 0 auto}
 .strip5 .t,.strip10 .t{font-size:12.5px}
@@ -379,7 +379,7 @@ section{margin-top:24px;scroll-margin-top:var(--jump-offset,190px)}
   background:rgba(6,9,14,.72);font-size:15px;font-weight:850;letter-spacing:.2px;
   box-shadow:0 4px 12px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.14)}
 .rank.r1{background:linear-gradient(135deg,#ffe08a,#f5c542);color:#4a3200}
-.rank.r2{background:linear-gradient(135deg,#f4f7fc,#c3cddd);color:#33405a}
+.rank.r2{background:linear-gradient(135deg,#f4f7fc,#cccccc);color:#3f3f3f}
 .rank.r3{background:linear-gradient(135deg,#f6bc85,#e08a4c);color:#4a2400}
 .star{right:4px;top:4px;width:36px;height:36px;min-height:36px;border-radius:50%;font-size:17px;
   background:rgba(6,9,14,.45);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -398,8 +398,8 @@ section{margin-top:24px;scroll-margin-top:var(--jump-offset,190px)}
 @media(min-width:640px){.skel-grid{grid-template-columns:repeat(5,1fr)}}
 
 /* 底部悬浮胶囊栏：当前页有胶囊底色，图标换线条 SVG */
-nav{left:14px;right:14px;border-radius:32px;border:1px solid rgba(190,214,245,.16);
-  background:rgba(16,22,33,.78);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
+nav{left:14px;right:14px;border-radius:32px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(21,21,21,.78);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
   box-shadow:0 18px 44px rgba(0,0,0,.58)}
 .nav-in{height:62px}
 .nav-in button{white-space:nowrap;margin:6px 2px;min-height:0;border-radius:999px;font-size:10.5px;color:var(--faint);gap:1px}
@@ -411,18 +411,18 @@ nav{left:14px;right:14px;border-radius:32px;border:1px solid rgba(190,214,245,.1
 
 /* 详情/按钮/页标题统一质感 */
 .page-title{font-size:20px;font-weight:800}
-.page-back,.back-btn{background:rgba(148,178,219,.12);border:1px solid rgba(153,183,224,.14);color:var(--text);border-radius:999px}
-.sheet{background:rgba(14,20,30,.96);border-top:1px solid rgba(190,214,245,.14)}
-.fav-btn,.ext-btn,.share-row button,.more-btn{background:rgba(148,178,219,.10);border:1px solid rgba(153,183,224,.12);border-radius:15px}
+.page-back,.back-btn{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);color:var(--text);border-radius:999px}
+.sheet{background:rgba(19,19,19,.96);border-top:1px solid rgba(255,255,255,.14)}
+.fav-btn,.ext-btn,.share-row button,.more-btn{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);border-radius:15px}
 .more-btn{color:#ffc65c;font-weight:800}
 .list-meta{color:var(--faint)}
-footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
+footer{border-top:1px solid rgba(255,255,255,.10);padding-top:16px}
 
 /* ===== Trakt 板块 ===== */
-.trakt-form{margin-top:14px;border:1px solid rgba(153,183,224,.14);border-radius:16px;
-  background:rgba(148,178,219,.06);padding:14px}
+.trakt-form{margin-top:14px;border:1px solid rgba(255,255,255,.14);border-radius:16px;
+  background:rgba(255,255,255,.06);padding:14px}
 .trakt-form label{display:block;font-size:12.5px;color:var(--sub);font-weight:700;margin:0 0 6px}
-.trakt-form input{width:100%;height:46px;border-radius:12px;border:1px solid rgba(153,183,224,.16);
+.trakt-form input{width:100%;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.16);
   background:rgba(6,10,16,.55);color:var(--text);font-size:16px;padding:0 13px;outline:0}
 .trakt-form input:focus{border-color:rgba(255,176,46,.6)}
 .trakt-form .row2{display:grid;grid-template-columns:1fr;gap:12px}
@@ -431,20 +431,20 @@ footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
 .trakt-actions button,.trakt-actions a{flex:1;min-width:140px;height:48px;border-radius:13px;font-weight:800;font-size:14.5px;
   display:flex;align-items:center;justify-content:center;text-decoration:none}
 .trakt-go{background:linear-gradient(135deg,#ffc65c,var(--accent));color:#231600}
-.trakt-link{background:rgba(148,178,219,.12);border:1px solid rgba(153,183,224,.14);color:var(--text)}
+.trakt-link{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);color:var(--text)}
 .trakt-note{color:var(--faint);font-size:12.5px;line-height:1.65;margin-top:11px}
 .trakt-note a{color:#ffc65c}
 .trakt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:14px}
-.trakt-stat{border:1px solid rgba(153,183,224,.13);border-radius:14px;background:rgba(148,178,219,.06);
+.trakt-stat{border:1px solid rgba(255,255,255,.13);border-radius:14px;background:rgba(255,255,255,.06);
   padding:12px 6px;text-align:center}
 .trakt-stat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
 .trakt-stat span{font-size:11.5px;color:var(--faint)}
 @media(max-width:480px){.trakt-stats{grid-template-columns:repeat(2,1fr)}}
-.trakt-list{border:1px solid rgba(153,183,224,.12);border-radius:15px;overflow:hidden;background:rgba(148,178,219,.04)}
+.trakt-list{border:1px solid rgba(255,255,255,.12);border-radius:15px;overflow:hidden;background:rgba(255,255,255,.04)}
 .trakt-row{display:flex;gap:11px;align-items:center;width:100%;text-align:left;padding:11px 13px;min-height:52px;
-  border-bottom:1px solid rgba(153,183,224,.09)}
+  border-bottom:1px solid rgba(255,255,255,.09)}
 .trakt-row:last-child{border-bottom:0}
-.trakt-row:active{background:rgba(148,178,219,.10)}
+.trakt-row:active{background:rgba(255,255,255,.10)}
 .trakt-date{flex:0 0 58px;font-size:12px;color:var(--faint);line-height:1.45;font-variant-numeric:tabular-nums}
 .trakt-date b{display:block;color:var(--sub);font-size:12.5px}
 .trakt-main{flex:1;min-width:0}
@@ -453,11 +453,11 @@ footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
 .trakt-badge{flex:0 0 auto;font-size:11px;font-weight:800;border-radius:7px;padding:3px 8px;
   background:rgba(255,176,46,.15);color:#ffc65c;font-variant-numeric:tabular-nums}
 .trakt-badge.done{background:rgba(61,220,151,.15);color:var(--ok)}
-.trakt-bar{height:6px;border-radius:3px;background:rgba(148,178,219,.16);margin-top:7px;overflow:hidden}
+.trakt-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.16);margin-top:7px;overflow:hidden}
 .trakt-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .trakt-week{font-size:13px;font-weight:800;color:#ffc65c;margin:16px 0 8px}
-.trakt-state{margin-top:14px;border:1px dashed rgba(153,183,224,.28);border-radius:15px;
-  background:rgba(148,178,219,.05);padding:20px 16px;text-align:center;color:var(--sub);font-size:14px;line-height:1.7}
+.trakt-state{margin-top:14px;border:1px dashed rgba(255,255,255,.28);border-radius:15px;
+  background:rgba(255,255,255,.05);padding:20px 16px;text-align:center;color:var(--sub);font-size:14px;line-height:1.7}
 .trakt-state a{color:#ffc65c;font-weight:700}
 
 /* ===== 对齐统一：卡片标题固定两行、年份/评分/集数固定槽位、等宽数字 ===== */
@@ -489,7 +489,7 @@ footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
   background:linear-gradient(135deg,#ffc65c,var(--accent));color:#231600}
 .trakt-refresh[disabled]{opacity:.55}
 .trakt-gear{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:rgba(148,178,219,.12);border:1px solid rgba(153,183,224,.14);color:var(--sub)}
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);color:var(--sub)}
 .trakt-gear svg{width:20px;height:20px}
 .trakt-gear.on{color:#ffc65c;border-color:rgba(255,176,46,.55)}
 .trakt-updated{font-size:12px;color:var(--faint);margin-top:9px;font-variant-numeric:tabular-nums}
@@ -503,9 +503,9 @@ footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
 .trakt-row{display:grid;grid-template-columns:46px minmax(0,1fr) 74px;gap:11px;align-items:center;
   width:100%;text-align:left;padding:10px 12px;min-height:90px}
 .trakt-poster{position:relative;width:46px;height:69px;border-radius:9px;overflow:hidden;flex:0 0 46px;
-  background:linear-gradient(150deg,#232f47,#141c2b);box-shadow:inset 0 0 0 1px rgba(190,214,245,.12)}
+  background:linear-gradient(150deg,#2e2e2e,#1b1b1b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .trakt-poster i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-style:normal;font-size:19px;font-weight:800;color:rgba(238,243,250,.55)}
+  font-style:normal;font-size:19px;font-weight:800;color:rgba(255,255,255,.55)}
 .trakt-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .trakt-main{min-width:0}
 .trakt-title{display:block;font-size:15px;line-height:21px;height:21px;font-weight:700;
@@ -533,7 +533,7 @@ footer{border-top:1px solid rgba(153,183,224,.10);padding-top:16px}
 .poster.no-rank .watched-badge{top:6px}
 .nav-in button{position:relative}
 .nav-in .red-dot{position:absolute;top:2px;right:calc(50% - 27px);width:9px;height:9px;border-radius:50%;
-  background:#ff4757;box-shadow:0 0 0 2px rgba(16,22,33,.92);z-index:2}
+  background:#ff4757;box-shadow:0 0 0 2px rgba(21,21,21,.92);z-index:2}
 .count-badge{position:absolute;left:6px;bottom:6px;z-index:2;height:19px;line-height:19px;padding:0 7px;
   border-radius:7px;background:rgba(61,220,151,.92);color:#052e1d;font-size:10.5px;font-weight:850;
   font-variant-numeric:tabular-nums}
@@ -553,7 +553,7 @@ section.home-sec:first-of-type{margin-top:22px}
 /* ===== 本周新上线+即将开播：合并紧凑小区块（综合热播之后，不抢第一屏） =====
    左右两列各 5 条小行：小海报+剧名一行截断+日期·倒计时，不再用大海报横条 */
 section.mini-sec{margin-top:20px}
-.mini-box{border:1px solid rgba(153,183,224,.13);border-radius:16px;background:rgba(148,178,219,.05);padding:12px 12px 6px}
+.mini-box{border:1px solid rgba(255,255,255,.13);border-radius:16px;background:rgba(255,255,255,.05);padding:12px 12px 6px}
 .mini-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px}
 .mini-col{min-width:0}
 .mini-head{display:flex;align-items:center;gap:7px;min-height:30px;margin-bottom:4px}
@@ -563,11 +563,11 @@ section.mini-sec{margin-top:20px}
 .mini-head .more{margin-left:auto;color:#ffc65c;font-size:12px;font-weight:700;padding:5px 2px;min-height:32px;white-space:nowrap}
 .mini-row{display:grid;grid-template-columns:26px minmax(0,1fr);gap:9px;align-items:center;width:100%;
   text-align:left;padding:6px 4px;min-height:48px;border-radius:10px}
-.mini-row:active{background:rgba(148,178,219,.12)}
+.mini-row:active{background:rgba(255,255,255,.12)}
 .mini-thumb{position:relative;width:26px;height:39px;border-radius:6px;overflow:hidden;
-  background:linear-gradient(150deg,#232f47,#141c2b);box-shadow:inset 0 0 0 1px rgba(190,214,245,.12)}
+  background:linear-gradient(150deg,#2e2e2e,#1b1b1b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
 .mini-thumb i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-style:normal;font-size:12px;font-weight:800;color:rgba(238,243,250,.55)}
+  font-style:normal;font-size:12px;font-weight:800;color:rgba(255,255,255,.55)}
 .mini-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mini-main{min-width:0}
 .mini-title{display:block;font-size:13px;line-height:18px;height:18px;font-weight:650;
@@ -576,7 +576,7 @@ section.mini-sec{margin-top:20px}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .mini-sub b{font-weight:750}
 .mini-sub .fresh-when{color:var(--ok)}
-.mini-sub .up-when{color:#4cc3ff}
+.mini-sub .up-when{color:#f5f5f7}
 .mini-empty{color:var(--faint);font-size:12.5px;padding:10px 4px 14px}
 @media(max-width:380px){.mini-grid{gap:6px 10px}.mini-box{padding:11px 9px 5px}
   .mini-head h3{font-size:13.5px}.mini-title{font-size:12.5px}}
@@ -584,8 +584,8 @@ section.mini-sec{margin-top:20px}
        顶栏与分区条瘦身、卡片更密、字号层级拉开；信息密度不变、无大海报 ===== */
 :root{--bg:#0a0a0c;--bg2:#131316;--card:rgba(255,255,255,.055);--card2:rgba(255,255,255,.09);
   --line:rgba(255,255,255,.085);--text:#f5f5f7;--sub:#a7a7b0;--faint:#71717a;
-  --accent:#2dd4a8;--accent2:#2dd4a8;--gold:#e8e8ec;--silver:#c9c9d1;--bronze:#a8a8b3;
-  --ok:#2dd4a8;--header-h:92px;--radius:10px}
+  --accent:#f5f5f7;--accent2:#f5f5f7;--gold:#e8e8ec;--silver:#c9c9d1;--bronze:#a9a9a9;
+  --ok:#f5f5f7;--header-h:92px;--radius:10px}
 body{background:radial-gradient(100% 340px at 50% -160px,rgba(255,255,255,.055),transparent 62%),var(--bg);
   background-attachment:fixed;letter-spacing:0;padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .wrap{padding:0 14px}
@@ -853,7 +853,7 @@ section.mini-sec{margin-top:30px}
   background:rgba(8,8,10,.85);color:#fff;font-size:16px;font-weight:850;line-height:30px;text-align:center;
   box-shadow:0 4px 12px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.28)}
 .rank.r1{background:linear-gradient(135deg,#ffe08a,#f5c542);color:#4a3200;box-shadow:0 4px 14px rgba(245,197,66,.45)}
-.rank.r2{background:linear-gradient(135deg,#f4f7fc,#c3cddd);color:#33405a}
+.rank.r2{background:linear-gradient(135deg,#f4f7fc,#cccccc);color:#3f3f3f}
 .rank.r3{background:linear-gradient(135deg,#f6bc85,#e08a4c);color:#4a2400}
 .podium .rank{min-width:36px;height:36px;font-size:19px;line-height:36px;border-radius:11px}
 .watched-badge{top:41px}
@@ -862,10 +862,10 @@ section.mini-sec{margin-top:30px}
   font-size:11px;font-weight:800;color:#fff;background:rgba(8,8,10,.82);
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
 .type-badge.k-tv{background:rgba(10,90,70,.92)}
-.type-badge.k-movie{background:rgba(86,60,180,.94)}
+.type-badge.k-movie{background:rgba(38,38,38,.94)}
 .type-badge.k-anime{background:rgba(190,60,105,.94)}
 .type-badge.k-show{background:rgba(180,95,10,.94)}
-.type-badge.k-doc{background:rgba(70,76,88,.94)}
+.type-badge.k-doc{background:rgba(76,76,76,.94)}
 /* 总览分区头：标题 + 电视剧/电影切换 + 完整榜，说明行在下 */
 .home-sec-head{display:flex;align-items:center;gap:8px;min-height:38px;flex-wrap:wrap;margin-bottom:8px}
 .home-sec-head .dot{display:block;width:3px;height:17px;border-radius:2px;flex:0 0 3px}
@@ -921,7 +921,7 @@ section.mini-sec{margin-top:10px}
 /* ===== 动作丝滑优化：只动 transform/opacity，统一曲线，减毛玻璃重绘 ===== */
 :root{--ease:cubic-bezier(.32,.72,.24,1)}
 body{overscroll-behavior-y:none}
-.sheet{transition:transform .3s var(--ease);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);background:rgba(15,18,26,.97)}
+.sheet{transition:transform .3s var(--ease);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);background:rgba(18,18,18,.97)}
 .sheet.animating{will-change:transform}
 .sheet-mask{transition:opacity .26s var(--ease)}
 #toast{transition:opacity .24s var(--ease),transform .24s var(--ease);backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1005,14 +1005,129 @@ a{color:#f5f5f7}
 .poster{background:#141416}
 .noimg{color:#8e8e96}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== 审美提升版：Apple TV+/Netflix/Noctra 式层级与质感 ===== */
+:root{--text:#fafafa;--sub:#a3a3ad;--faint:#6e6e78;--line:rgba(255,255,255,.07)}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{padding:0 16px}
+.logo{font-size:22px;font-weight:850;letter-spacing:-.03em}
+.updated{font-size:11.5px}
+.search-box{height:46px;background:rgba(255,255,255,.09);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+/* 分区：去竖条，大标题+留白节奏 */
+section.home-sec{margin-top:34px}
+section.home-sec:first-of-type{margin-top:18px}
+.home-sec-head,.sec-head{min-height:34px;margin-bottom:14px;gap:10px}
+.home-sec-head .dot,.sec-head .dot{display:none}
+.home-sec-head h2,.sec-head h2{font-size:19px;font-weight:850;letter-spacing:-.02em}
+.home-sec-head .more,.sec-head .more{font-size:13px;color:#8e8e96;font-weight:600}
+.sec-hint{margin-left:0;font-size:12px}
+/* 卡片：圆角/阴影/字号层级 */
+.strip5,.strip10{gap:12px;padding:4px 2px 8px}
+.poster{border-radius:14px;background:#161618;box-shadow:0 10px 28px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.09)}
+.card .t,.strip5 .t,.strip10 .t,.podium .t{font-size:13.5px;line-height:18px;height:36px;min-height:36px;margin-top:9px;font-weight:650;letter-spacing:-.01em}
+.card .meta{font-size:11.5px;line-height:17px;margin-top:3px;color:var(--faint)}
+.card .m-rate{color:#fafafa;font-weight:750}
+.grid,.sz-grid{gap:22px 12px}
+/* 排名徽章质感 */
+.rank{left:7px;top:7px;min-width:28px;height:28px;line-height:28px;border-radius:9px;font-size:15px;font-weight:850;
+  background:rgba(0,0,0,.68);box-shadow:0 6px 16px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.22),inset 0 1px 0 rgba(255,255,255,.25)}
+.rank.r1{background:linear-gradient(145deg,#ffe9a8,#f0b93e);color:#4a3200;box-shadow:0 6px 18px rgba(240,185,62,.4),inset 0 1px 0 rgba(255,255,255,.7)}
+.rank.r2{background:linear-gradient(145deg,#ffffff,#c7c7cf);color:#2c2c31;box-shadow:0 6px 16px rgba(0,0,0,.45),inset 0 1px 0 #fff}
+.rank.r3{background:linear-gradient(145deg,#f8c491,#dd843f);color:#4a2400;box-shadow:0 6px 16px rgba(221,132,63,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+.star{right:5px;top:5px;width:32px;height:32px;background:rgba(0,0,0,.45);border-radius:50%;color:rgba(255,255,255,.85);font-size:16px}
+.star.on{color:#ffc94d}
+.type-badge,.new-badge{border-radius:7px;font-size:10.5px;font-weight:750;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.new-badge{background:#fafafa;color:#000}
+/* 胶囊/切换/底栏 */
+.chip,.home-groups .chip{padding:8px 15px;min-height:36px;font-size:13.5px;background:rgba(255,255,255,.08)}
+.chip.on{background:#fafafa;color:#000;box-shadow:0 4px 14px rgba(255,255,255,.18)}
+.kind-toggle button{padding:6px 15px;min-height:32px}
+.home-mode .kind-toggle button{padding:8px 22px;min-height:38px;font-size:14px}
+nav{left:14px;right:14px;border-radius:28px;background:rgba(16,16,18,.8);box-shadow:0 20px 50px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.08)}
+.nav-in{height:60px}
+.nav-in button{font-size:10.5px;color:#7c7c86}
+.nav-in button.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.mini-box{border-radius:22px;box-shadow:0 18px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.09)}
+.mini-toggle .tt{font-size:14px}
+.page-title,.list-title{font-size:20px;font-weight:850;letter-spacing:-.02em}
+/* ===== 滑动分组防误触刷新 =====
+   分组胶囊条/横向海报条只接横滑，横滑不串到页面纵向滚动与下拉刷新；
+   页面纵向 overscroll 关闭，浏览器原生下拉刷新不与页面内下拉刷新叠加。 */
+html,body{overscroll-behavior-y:none}
+.home-groups,.chips,.strip5,.strip10,.hero-track{touch-action:pan-x;overscroll-behavior-x:contain;overscroll-behavior-y:none}
+
+/* ===== 滑动手感优化 =====
+   1) 横向条此前 touch-action:pan-x：手指按在海报条/分组条上纵滑页面被浏览器
+      直接吞掉（页面大半面积是海报条，等于到处滑不动）。改 pan-x pan-y，
+      方向由浏览器按手势判定，横滑归条、纵滑归页面，跟手不抢。
+   2) 去掉海报条/分组条 scroll-snap proximity 卡点，惯性滑到哪停哪；
+      overscroll-x contain 保留，横滑到头不串页面、不误触下拉刷新。
+   3) html 全局 smooth 会让滚动位置恢复/切页定位也变成动画滑行（发飘、迟滞），
+      改 auto；需要平滑的跳转 JS 里已逐处写 behavior:"smooth"，不受影响。
+   4) content-visibility 只留纵向网格并给准占位尺寸；横向条卡片关闭，
+      避免占位高度(260)与真实高度不一致导致条高跳动。海报图本身不再跳过渲染。
+   5) 顶栏/分组条/底栏毛玻璃 blur 20/18 -> 12、底色加深补偿，滚动重绘便宜；
+      海报大阴影收小，滚动时少重绘。按压缩放只在鼠标设备，触摸滑动时卡片不缩。 */
+html{scroll-behavior:auto}
+.home-groups,.chips,.strip5,.strip10,.hero-track{
+  touch-action:pan-x pan-y;overscroll-behavior-x:contain;overscroll-behavior-y:auto;
+  scroll-snap-type:none;-webkit-overflow-scrolling:touch;scroll-behavior:auto}
+.strip5 .card,.strip10 .card,.home-groups .chip,.chips .chip{scroll-snap-align:none}
+.strip5 .card,.strip10 .card{content-visibility:visible;contain-intrinsic-size:none}
+.grid .card,.sz-grid .card,.podium .card{content-visibility:auto;contain-intrinsic-size:auto 110px auto 250px}
+.poster img{content-visibility:visible;animation-duration:.2s;-webkit-user-drag:none;user-select:none}
+.card,.chip{-webkit-touch-callout:none}
+.poster{box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08)}
+header,.home-groups,.chips{background:rgba(0,0,0,.84);backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%)}
+nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%)}
+@media(hover:none){.card:active{transform:none}}
+
+/* ===== 平台点开选择：横滑条旁固定「全部」入口，点开底部面板网格直选 ===== */
+.chips-wrap{position:sticky;top:var(--header-h);z-index:36;display:flex;align-items:center;gap:8px;
+  margin:12px -16px 4px;padding:10px 16px;background:rgba(0,0,0,.84);
+  backdrop-filter:blur(12px) saturate(135%);-webkit-backdrop-filter:blur(12px) saturate(135%);
+  border-bottom:1px solid rgba(255,255,255,.07)}
+.chips-wrap .chips{position:static;flex:1;min-width:0;margin:0;padding:0;background:transparent;
+  border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.pick-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:8px 14px;
+  border-radius:999px;border:1px solid rgba(255,255,255,.16);background:#fafafa;color:#000;
+  font-size:13.5px;font-weight:750;box-shadow:0 4px 14px rgba(255,255,255,.16);
+  transition:transform .14s var(--ease),background .18s ease}
+.pick-btn:active{transform:scale(.95)}
+.pick-btn svg{flex:0 0 auto}
+.pick-mask{position:fixed;inset:0;z-index:62;background:rgba(0,0,0,.62);opacity:0;pointer-events:none;
+  transition:opacity .26s var(--ease)}
+.pick-mask.show{opacity:1;pointer-events:auto}
+.pick-sheet{position:fixed;left:0;right:0;bottom:0;z-index:63;max-height:78dvh;overflow-y:auto;
+  overscroll-behavior:contain;border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.12);
+  background:rgba(16,16,18,.92);backdrop-filter:blur(20px) saturate(150%);
+  -webkit-backdrop-filter:blur(20px) saturate(150%);box-shadow:0 -18px 50px rgba(0,0,0,.6);
+  padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px));
+  transform:translateY(105%);transition:transform .32s var(--ease);visibility:hidden}
+.pick-sheet.show{transform:translateY(0);visibility:visible}
+@media(min-width:760px){.pick-sheet{left:50%;right:auto;width:640px;margin-left:-320px}}
+.pick-grab{width:40px;height:5px;border-radius:99px;background:rgba(255,255,255,.28);margin:2px auto 12px}
+.pick-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.pick-head h3{margin:0;font-size:18px;font-weight:850;letter-spacing:-.02em;color:#fafafa}
+.pick-close{width:36px;height:36px;min-height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.08);color:#fafafa;font-size:15px;transition:transform .14s var(--ease)}
+.pick-close:active{transform:scale(.92)}
+.pick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pick-item{display:flex;align-items:center;justify-content:center;gap:5px;min-height:52px;padding:10px 6px;
+  border-radius:16px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.06);
+  color:#d8d8de;font-size:14px;font-weight:650;text-align:center;line-height:1.25;
+  transition:background .18s ease,color .18s ease,transform .14s var(--ease)}
+.pick-item:active{transform:scale(.96)}
+.pick-item.on{background:#fafafa;border-color:#fafafa;color:#000;font-weight:800;
+  box-shadow:0 4px 14px rgba(255,255,255,.18)}
+.pick-item .tick{font-size:13px;font-weight:900}
 </style>
 </head>
 <body>
 <header>
   <div class="hd">
     <div class="hd-row">
-      <button class="back-btn" id="backBtn" aria-label="返回总览">‹ 返回</button>
-      <div class="logo" title="回总览">热播<em>榜</em></div>
+      <div class="logo">热播<em>榜</em></div>
       <div class="updated" id="updatedLine">正在拉取最新榜单…</div>
       <div class="hd-spacer"></div>
       <button class="icon-btn" id="refreshBtn" aria-label="刷新榜单" title="刷新榜单数据">
@@ -1049,6 +1164,8 @@ a{color:#f5f5f7}
 
 <div class="sheet-mask" id="sheetMask"></div>
 <div class="sheet" id="detailSheet" role="dialog" aria-modal="true"></div>
+<div class="pick-mask" id="pickMask"></div>
+<div class="pick-sheet" id="pickSheet" role="dialog" aria-modal="true" aria-label="选择平台"></div>
 <div id="toast"></div>
 <script>
 (function(){
@@ -1069,10 +1186,10 @@ var FILES={
 };
 /* 全站平台固定顺序：腾讯视频、爱奇艺、优酷、芒果TV、B站、Netflix、HBO Max、Disney+ */
 var PLAT_ORDER=["腾讯视频","爱奇艺","优酷","芒果TV","B站","Netflix","HBO Max","Disney+"];
-var PLAT={qq:{name:"腾讯视频",color:"#12b7f5"},iq:{name:"爱奇艺",color:"#00c853"},yk:{name:"优酷",color:"#2f7bff"},
+var PLAT={qq:{name:"腾讯视频",color:"#f5f5f7"},iq:{name:"爱奇艺",color:"#00c853"},yk:{name:"优酷",color:"#f5f5f7"},
   mgtv:{name:"芒果TV",color:"#ff8a00"},bili:{name:"B站",color:"#fb7299"},
-  netflix:{name:"Netflix",color:"#e50914"},hbo:{name:"HBO Max",color:"#7b5cff"},disney:{name:"Disney+",color:"#3b6fe0"},
-  prime:{name:"Prime Video",color:"#00a8e1"},apple:{name:"Apple TV+",color:"#c7cbd4"},paramount:{name:"Paramount+",color:"#0064ff"}};
+  netflix:{name:"Netflix",color:"#e50914"},hbo:{name:"HBO Max",color:"#f5f5f7"},disney:{name:"Disney+",color:"#f5f5f7"},
+  prime:{name:"Prime Video",color:"#f5f5f7"},apple:{name:"Apple TV+",color:"#cbcbcb"},paramount:{name:"Paramount+",color:"#f5f5f7"}};
 function platSort(names){return names.slice().sort(function(a,b){
   var ia=PLAT_ORDER.indexOf(a),ib=PLAT_ORDER.indexOf(b);
   return (ia<0?99:ia)-(ib<0?99:ib);});}
@@ -1105,6 +1222,11 @@ function persistFavs(){try{localStorage.setItem("rb-favs",JSON.stringify(favs));
    replaces the current layer. System back (popstate) walks the stack:
    sheet -> page -> 总览 -> only then does the browser/PWA exit. */
 var navStack=[],navIndex=0,historyOk=true,currentSheet=null,detailListId="";
+/* 每个底部导航页记住滚动位置，切回来回到刚才看到的地方（仅本次打开内） */
+var viewScroll={},detailReturnScroll=null;
+function rememberScroll(){if(!state.query.trim()&&!currentSheet)viewScroll[state.view]=window.scrollY;}
+function restoreScroll(y){y=y||0;window.scrollTo({top:y});
+  requestAnimationFrame(function(){window.scrollTo({top:y});});}
 function snapshot(scrollVal){
   return {view:state.view,sub:Object.assign({},state.sub),kind:state.kind,
     szCat:state.szCat,homeGroup:state.homeGroup,query:state.query,
@@ -1129,15 +1251,13 @@ function applySnapshot(snap){
   state.szCat=snap.szCat;state.homeGroup=snap.homeGroup||"全部";state.query=snap.query||"";
   var si=$("#searchInput");si.value=state.query;
   $("#clearSearch").classList.toggle("show",!!state.query);
-  persistState();render();
+  persistState();render();closePickSheet();
   if(snap.sheet==="detail"&&snap.detailKey){
     currentSheet="detail";detailListId=snap.detailList||"";
     openDetail(snap.detailKey,snap.detailList,{skipHistory:true});
     if(!sheet.classList.contains("show"))closeSheetsDirect();
-  }else if(snap.sheet==="install"){
-    closeSheetsDirect();window.scrollTo({top:snap.scroll||0});
   }else{
-    closeSheetsDirect();window.scrollTo({top:snap.scroll||0});
+    closeSheetsDirect();restoreScroll(snap.scroll||0);
   }
 }
 function manualPop(target){
@@ -1150,13 +1270,18 @@ function goBackOne(){
   if(histCall(function(){history.back();}))return;
   manualPop(navIndex-1);
 }
-function goHome(){
+function goHome(targetScroll){
+  targetScroll=targetScroll||0;
+  if(navStack[0]){navStack[0].scroll=targetScroll;
+    /* 底栏切回总览不是后退：保留当前分组与平台选择，别被旧快照拉回原始界面 */
+    navStack[0].homeGroup=state.homeGroup;navStack[0].sub=Object.assign({},state.sub);
+    navStack[0].kind=state.kind;navStack[0].szCat=state.szCat;}
   if(navIndex>0){
     if(histCall(function(){history.go(-navIndex);}))return;
     manualPop(0);return;
   }
   state.view="home";state.query="";$("#searchInput").value="";$("#clearSearch").classList.remove("show");
-  persistState();render();commitNav("replace",0);window.scrollTo({top:0,behavior:"smooth"});
+  persistState();render();commitNav("replace",targetScroll);restoreScroll(targetScroll);
 }
 function requestCloseSheets(){
   if(currentSheet&&navIndex>0){goBackOne();return;}
@@ -1255,7 +1380,7 @@ function addList(id,title,group,items,opts){
   var maxPop=null;items.forEach(function(it){if(it.popularity&&(!maxPop||it.popularity>maxPop))maxPop=it.popularity;});
   items.forEach(function(it,i){it.rank=i+1;it.listTitle=title;it.listMaxPop=maxPop;
     if(opts.src)it.heatSrc=opts.src;});
-  LISTS[id]={id:id,title:title,group:group,items:items,sub:opts.sub||"",src:opts.src||"",updated:opts.updated||"",color:opts.color||"#2dd4a8",keepOrder:!!opts.keepOrder};
+  LISTS[id]={id:id,title:title,group:group,items:items,sub:opts.sub||"",src:opts.src||"",updated:opts.updated||"",color:opts.color||"#f5f5f7",keepOrder:!!opts.keepOrder};
   if(group&&ORDER[group])ORDER[group].push(id);
   return LISTS[id];
 }
@@ -1278,7 +1403,7 @@ function buildData(d){
 
   /* 国内：每个平台按电视剧/电影/综艺/动漫拆成独立榜，绝不混排；切换后名次从 1 重排 */
   addList("guduo-tv","综合热播·电视剧",null,plain(guduoCats["剧集"],"","剧集"),
-    {sub:"全平台电视剧热度榜，按热度从高到低排 · 含仍在热播的老剧，看卡片年份分辨",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#2dd4a8"});
+    {sub:"全平台电视剧热度榜，按热度从高到低排 · 含仍在热播的老剧，看卡片年份分辨",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#f5f5f7"});
   var qqUpd=d.qq&&d.qq.updatedAt;
   var ownLists=(d.own&&d.own.lists)||{}, ownUpd=d.own&&d.own.updatedAt;
   /* 平台热度榜：优先自有采集 data/platform-rank.json（每类封顶 30 条，平台返回顺序原样，
@@ -1341,7 +1466,7 @@ function buildData(d){
   addList("douban-cn","豆瓣国产",null,plain(d.douban&&d.douban.tv_domestic,"","剧集"),
     {sub:"豆瓣热门国产剧全量，按热度从高到低排",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#00b51d"});
   addList("guduo-show","综艺热榜",null,plain(guduoCats["综艺"],"","综艺"),
-    {sub:"综艺热度榜，按热度从高到低排",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#c86bff"});
+    {sub:"综艺热度榜，按热度从高到低排",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#f5f5f7"});
   addList("guduo-movie","电影热榜",null,plain(guduoCats["电影"],"","电影"),
     {sub:"电影热度榜全量，按热度从高到低排",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#a7a7b0"});
   addList("douban-show","豆瓣综艺",null,
@@ -1355,12 +1480,12 @@ function buildData(d){
   addList("upcoming","即将开播",null,
     (d.upcoming&&d.upcoming.items||[]).map(function(x){var it=norm(x,x.platform||"");
       if(x.platform)notePlatform(it,x.platform);return it;}),
-    {sub:"未来90天开播，按开播日期排（名次为开播先后）",src:"豆瓣待播",keepOrder:true,updated:d.upcoming&&d.upcoming.last_updated,color:"#3ddc97"});
+    {sub:"未来90天开播，按开播日期排（名次为开播先后）",src:"豆瓣待播",keepOrder:true,updated:d.upcoming&&d.upcoming.last_updated,color:"#f5f5f7"});
   var theater=d.theater||{};
   addList("miwu","迷雾剧场",null,plain(theater["迷雾剧场"]&&theater["迷雾剧场"].aired,"爱奇艺","剧集"),
-    {sub:"爱奇艺迷雾剧场悬疑剧全集单",src:"剧场片单",updated:theater.last_updated,color:"#7b5cff"});
+    {sub:"爱奇艺迷雾剧场悬疑剧全集单",src:"剧场片单",updated:theater.last_updated,color:"#f5f5f7"});
   addList("baiye","白夜剧场",null,plain(theater["白夜剧场"]&&theater["白夜剧场"].aired,"优酷","剧集"),
-    {sub:"优酷白夜剧场悬疑剧全集单",src:"剧场片单",updated:theater.last_updated,color:"#4cc3ff"});
+    {sub:"优酷白夜剧场悬疑剧全集单",src:"剧场片单",updated:theater.last_updated,color:"#f5f5f7"});
   addList("zhengwu","正午阳光",null,plain(theater["正午阳光"]&&theater["正午阳光"].aired,"","剧集"),
     {sub:"正午阳光出品剧集全集单",src:"剧场片单",updated:theater.last_updated,color:"#e8b34b"});
   var theaterAll=[];
@@ -1369,7 +1494,7 @@ function buildData(d){
     theater[name].aired.forEach(function(x){var it=norm(x,"","剧集");it.genre=(it.genre?it.genre+" · ":"")+name;theaterAll.push(it);});
   });
   addList("theater-all","剧场片单",null,theaterAll,
-    {sub:"各剧场/厂牌片单合并全量（迷雾、白夜、X剧场、恋恋、悬疑、正午阳光等，详情里标所属剧场）",src:"剧场片单",updated:theater.last_updated,color:"#c86bff"});
+    {sub:"各剧场/厂牌片单合并全量（迷雾、白夜、X剧场、恋恋、悬疑、正午阳光等，详情里标所属剧场）",src:"剧场片单",updated:theater.last_updated,color:"#f5f5f7"});
 
   /* 动漫只留三个入口：国创（国产）/ 日番（日本）/ 番剧热门（全地区）。国创 = 骨朵动漫打底 + 各平台国创补齐去重 */
   var guduoAnime=plain(guduoCats["动漫"],"","动漫");
@@ -1383,12 +1508,12 @@ function buildData(d){
   addList("rifan","日番","anime",
     bangumiAll.filter(function(it){return /日本/.test(it.region||"");}),
     {sub:"日本动画热门，按 Bangumi 热门顺序排 · 含经典老番，看卡片年份分辨",src:"Bangumi",keepOrder:true,
-     updated:d.bangumi&&d.bangumi.last_updated,color:"#4cc3ff"});
+     updated:d.bangumi&&d.bangumi.last_updated,color:"#f5f5f7"});
   addList("douban-anime","豆瓣动画","anime",plain(d.douban&&d.douban.tv_animation,"","动漫"),
     {sub:"豆瓣热门动画全量",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#00b51d"});
   addList("bangumi","番剧热门","anime",bangumiAll,
     {sub:"全地区动画热门总榜，按 Bangumi 热门顺序排 · 日番、美漫等都在这里",src:"Bangumi",keepOrder:true,
-     updated:d.bangumi&&d.bangumi.last_updated,color:"#c86bff"});
+     updated:d.bangumi&&d.bangumi.last_updated,color:"#f5f5f7"});
 
   /* 海外平台 */
   var plats=(d.flix&&d.flix.platforms)||{};
@@ -1404,11 +1529,11 @@ function buildData(d){
     ORDER.overseas.push(key);
   });
   addList("douban-us","豆瓣美剧","overseas",plain(d.douban&&d.douban.tv_american,"","剧集"),
-    {sub:"豆瓣热门美剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#4cc3ff"});
+    {sub:"豆瓣热门美剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#f5f5f7"});
   addList("douban-jp","豆瓣日剧","overseas",plain(d.douban&&d.douban.tv_japanese,"","剧集"),
     {sub:"豆瓣热门日剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#ff8fb3"});
   addList("douban-kr","豆瓣韩剧","overseas",plain(d.douban&&d.douban.tv_korean,"","剧集"),
-    {sub:"豆瓣热门韩剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#c86bff"});
+    {sub:"豆瓣热门韩剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#f5f5f7"});
 
   /* 全局补全：同一部剧在别的榜有简介/集数/日期时补上 */
   var enrich={};
@@ -1465,8 +1590,8 @@ var SZ_SECTIONS=[
   {name:"日韩",color:"#ff8fb3",match:["tvN","TBS","富士电视台"],hint:"tvN / TBS / 富士电视台首播"},
   {name:"国产经典",color:"#e8b34b",match:["国产经典"],hint:"历代国产剧经典"},
   {name:"华语电影",color:"#a7a7b0",match:["华语电影"]},
-  {name:"欧美电影",color:"#4cc3ff",match:["欧美电影"]},
-  {name:"日韩电影",color:"#c86bff",match:["日韩电影"]},
+  {name:"欧美电影",color:"#f5f5f7",match:["欧美电影"]},
+  {name:"日韩电影",color:"#f5f5f7",match:["日韩电影"]},
   {name:"动漫神作",color:"#fb7299",match:["动漫神作"],hint:"日漫经典 · 多为B站引进播出"}
 ];
 /* 首播/出品说明：与分区平台不一致或需注明的逐部写清，其余按分区平台 */
@@ -1656,13 +1781,20 @@ function resolveListId(sub,kind){
 var HOME_GROUPS=["全部","综合","国内平台","海外平台","动漫","电影","综艺","神作"];
 /* 总览：全局电视剧/电影模式 + 每平台单独切换（点平台旁按钮只切该区） */
 var homeMode="tv",homeKind={};
-var homeSpy=null,spyLockUntil=0;
+var homeSpy=null,spyLockUntil=0,_barTouching=false,_barMomentumUntil=0;
+var _jumpGroup=null,_jumpTimer=0,_jumpAligns=0,_jumpLastY=-1,_jumpStable=0;
+function cancelJumpLock(){_jumpGroup=null;spyLockUntil=0;
+  if(_jumpTimer){clearTimeout(_jumpTimer);_jumpTimer=0;}}
+/* 用户手动滚动后才解除分组锁定，spy 恢复按实际位置高亮 */
+window.addEventListener("touchstart",function(){if(_jumpGroup)cancelJumpLock();},{passive:true});
+window.addEventListener("wheel",function(){if(_jumpGroup)cancelJumpLock();},{passive:true});
 function scrollActiveChip(){
+  if(_barTouching||Date.now()<_barMomentumUntil)return; /* 用户横滑/惯性滑动分组条时不自动滚动它，避免打架 */
   var bar=document.querySelector(".home-groups");if(!bar)return;
   var chip=bar.querySelector(".chip.on");if(!chip)return;
   var l=chip.offsetLeft,r=l+chip.offsetWidth;
   if(l<bar.scrollLeft+12||r>bar.scrollLeft+bar.clientWidth-12)
-    bar.scrollTo({left:Math.max(0,l-16),behavior:"smooth"});
+    bar.scrollTo({left:Math.max(0,l-16),behavior:"auto"});
 }
 function setHomeGroupUI(g){
   state.homeGroup=g;
@@ -1683,17 +1815,55 @@ function syncJumpOffset(){
   if(hd)document.documentElement.style.setProperty("--header-h",hd.offsetHeight+"px");
   document.documentElement.style.setProperty("--jump-offset",jumpOffset()+"px");
 }
+function scheduleJumpAlign(){
+  if(_jumpTimer)clearTimeout(_jumpTimer);
+  _jumpLastY=-1;_jumpStable=0;
+  var tries=0;
+  (function poll(){
+    if(!_jumpGroup)return;
+    tries++;
+    var y=window.scrollY;
+    if(Math.abs(y-_jumpLastY)<=1)_jumpStable++;else _jumpStable=0;
+    _jumpLastY=y;
+    if(_jumpStable>=2||tries>80){
+      /* 平滑滚动停稳后按锚点当前位置再对齐一次：途中图片/content-visibility
+         高度变化会让点击时算的落点漂移，不对齐就会停在别的分区 */
+      var want=0;
+      if(_jumpGroup!=="全部"){
+        var t=document.querySelector('[data-group-anchor="'+_jumpGroup+'"]');
+        if(t)want=Math.max(0,t.getBoundingClientRect().top+y-jumpOffset());
+      }
+      if(Math.abs(y-want)>8&&_jumpAligns<2&&tries<=80){
+        _jumpAligns++;_jumpStable=0;_jumpLastY=-1;
+        window.scrollTo({top:want});
+        viewScroll.home=want;
+        if(navStack[navIndex])navStack[navIndex].scroll=want;
+        _jumpTimer=setTimeout(poll,140);return;
+      }
+      viewScroll.home=y;
+      if(navStack[navIndex])navStack[navIndex].scroll=y;
+      if(tries>80)cancelJumpLock();
+      /* 停稳后继续锁定该分组，直到用户手动滚动；spy 不得把它改回途经分区 */
+      return;
+    }
+    _jumpTimer=setTimeout(poll,120);
+  })();
+}
 function jumpHomeGroup(g){
   setHomeGroupUI(g);persistState();
-  spyLockUntil=Date.now()+1200;
-  if(g==="全部"){window.scrollTo({top:0,behavior:"smooth"});commitNav("replace",0);return;}
+  _jumpGroup=g;_jumpAligns=0;spyLockUntil=Date.now()+10000;
+  if(g==="全部"){viewScroll.home=0;window.scrollTo({top:0,behavior:"smooth"});
+    commitNav("replace",0);scheduleJumpAlign();return;}
   var target=document.querySelector('[data-group-anchor="'+g+'"]');
-  if(!target)return;
+  if(!target){cancelJumpLock();return;}
   syncJumpOffset();
-  var y=target.getBoundingClientRect().top+window.scrollY-jumpOffset();
-  window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+  var y=Math.max(0,target.getBoundingClientRect().top+window.scrollY-jumpOffset());
+  viewScroll.home=y;
+  window.scrollTo({top:y,behavior:"smooth"});
   target.classList.remove("sec-flash");void target.offsetWidth;target.classList.add("sec-flash");
-  commitNav("replace");
+  /* 快照存落点而不是点击前位置，否则后退/关详情会跳回原始界面 */
+  commitNav("replace",y);
+  scheduleJumpAlign();
 }
 function setupHomeSpy(){
   if(homeSpy){homeSpy.disconnect();homeSpy=null;}
@@ -1701,7 +1871,8 @@ function setupHomeSpy(){
   var anchors=document.querySelectorAll("[data-group-anchor]");
   if(!anchors.length)return;
   homeSpy=new IntersectionObserver(function(entries){
-    if(Date.now()<spyLockUntil||window.scrollY<170)return;
+    if(_jumpGroup||Date.now()<spyLockUntil)return;
+    if(window.scrollY<170){setHomeGroupUI("全部");return;}
     entries.forEach(function(en){
       if(en.isIntersecting)setHomeGroupUI(en.target.dataset.groupAnchor);
     });
@@ -1785,12 +1956,12 @@ function miniFreshUpcomingHTML(){
   if(!fresh.length&&!upcoming.length)return "";
   return '<section class="mini-sec" id="home-sec-fresh-upcoming" aria-label="本周新上线与即将开播">'
     +'<div class="mini-box">'
-    +(fresh.length?block("fresh","本周新上线","#2dd4a8",fresh,true):"")
+    +(fresh.length?block("fresh","本周新上线","#f5f5f7",fresh,true):"")
     +(upcoming.length?block("upcoming","即将开播","#f5f5f7",upcoming,false):"")
     +'</div></section>';
 }
 function renderHome(){
-  if(window.scrollY<170)state.homeGroup="全部";
+  /* 重渲染（刷新数据/筛选）不重置分组：停留在用户点的分组下 */
   var g=HOME_GROUPS.indexOf(state.homeGroup)>=0?state.homeGroup:"全部";
   function groupChip(x){
     return '<button class="chip'+(g===x?" on":"")+'" role="tab" aria-selected="'+(g===x)+'" data-home-group="'+x+'">'+x+'</button>';}
@@ -1879,7 +2050,7 @@ window.addEventListener("resize",function(){syncJumpOffset();},{passive:true});
 window.addEventListener("load",function(){syncJumpOffset();});
 window.addEventListener("scroll",function(){
   if(state.view==="home"&&!state.query.trim()&&window.scrollY<170
-     &&state.homeGroup!=="全部"&&Date.now()>spyLockUntil)setHomeGroupUI("全部");
+     &&state.homeGroup!=="全部"&&!_jumpGroup&&Date.now()>spyLockUntil)setHomeGroupUI("全部");
 },{passive:true});
 function emptyHTML(big,small){
   return '<div class="empty"><span class="big">◎</span>'+esc(big)+(small?'<br><span style="font-size:13px">'+esc(small)+'</span>':"")+'</div>';
@@ -1915,8 +2086,10 @@ function renderGroup(group){
   }else{
     curTitle=LISTS[sub]?LISTS[sub].title:"榜单";
   }
-  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回总览</button><h2 class="page-title">'+esc(curTitle)+'</h2></div>'
-    +'<div class="chips" style="margin-top:12px">'+ratingChipHTML()+chips+'</div>';
+  var html='<div class="page-top"><h2 class="page-title">'+esc(curTitle)+'</h2></div>'
+    +'<div class="chips-wrap"><div class="chips">'+ratingChipHTML()+chips+'</div>'
+    +'<button class="pick-btn" data-pick-open="'+esc(group)+'" aria-haspopup="dialog" aria-label="点开选择全部">'
+    +'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>全部</button></div>';
   if(kindAvail.length>1){
     /* 电视剧/电影/综艺/动漫分开切换，切换后名次从 1 重排，绝不混排 */
     html+='<div class="toggle" role="tablist" aria-label="类型切换">'
@@ -1928,6 +2101,57 @@ function renderGroup(group){
   html+=listHTML(LISTS[listId]);
   setViewHTML(html);
 }
+
+/* 平台点开选择面板：不用横滑找，点「全部」弹出网格直选 */
+var pickOpen=false;
+var PICK_TITLES={overseas:"选择平台",domestic:"选择榜单",anime:"选择分类"};
+function closePickSheet(){
+  pickOpen=false;
+  var m=document.querySelector("#pickMask"),sh=document.querySelector("#pickSheet");
+  if(m)m.classList.remove("show");
+  if(sh)sh.classList.remove("show");
+}
+function requestClosePick(){
+  if(pickOpen&&navIndex>0){goBackOne();return;}
+  closePickSheet();
+}
+function openPickSheet(group){
+  var ids=ORDER[group]||[];if(!ids.length)return;
+  var cur=state.sub[group];
+  var sh=document.querySelector("#pickSheet"),m=document.querySelector("#pickMask");
+  sh.innerHTML='<div class="pick-grab"></div>'
+    +'<div class="pick-head"><h3>'+esc(PICK_TITLES[group]||"选择")+'</h3>'
+    +'<button class="pick-close" data-pick-close aria-label="关闭">✕</button></div>'
+    +'<div class="pick-grid">'+ids.map(function(id){
+        return '<button class="pick-item'+(cur===id?" on":"")+'" data-pick-item="'+esc(id)+'">'
+          +(cur===id?'<span class="tick">✓</span>':"")+esc(entryLabel(id))+'</button>';
+      }).join("")+'</div>';
+  pickOpen=true;
+  m.classList.add("show");
+  requestAnimationFrame(function(){sh.classList.add("show");});
+  commitNav("push");
+}
+document.querySelector("#pickMask").addEventListener("click",requestClosePick);
+document.querySelector("#pickSheet").addEventListener("click",function(e){
+  if(e.target.closest("[data-pick-close]")){requestClosePick();return;}
+  var it=e.target.closest("[data-pick-item]");if(!it)return;
+  var id=it.dataset.pickItem;
+  closePickSheet();
+  state.sub[state.view]=id;
+  var ck=KIND_LISTS[id];
+  if(ck&&(!ck[state.kind]||!(LISTS[ck[state.kind]]&&LISTS[ck[state.kind]].items.length))){
+    var firstOk=["tv","movie","show","anime"].filter(function(k){
+      return ck[k]&&LISTS[ck[k]]&&LISTS[ck[k]].items.length;})[0];
+    if(firstOk)state.kind=firstOk;
+  }
+  persistState();render();window.scrollTo({top:0,behavior:"smooth"});commitNav("replace",0);
+  var under=navStack[navIndex-1];
+  if(under&&under.view===state.view){under.sub=Object.assign({},state.sub);
+    under.kind=state.kind;under.scroll=0;}
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&pickOpen)requestClosePick();
+});
 function favItemsMerged(keys){
   return keys.map(function(k){
     var saved=favs[k],cur=findItem(k,"");
@@ -1943,7 +2167,7 @@ function favCalendarHTML(keys){
     else if(!/^全\d+/.test(it.episodeText||""))unknown.push(it);
   });
   var today=(new Date().getDay()+6)%7;
-  var html='<section style="margin-top:14px">'+secHead("追剧日历","","#3ddc97")
+  var html='<section style="margin-top:14px">'+secHead("追剧日历","","#f5f5f7")
     +'<div class="cal">';
   names.forEach(function(n,i){
     html+='<div class="cal-row'+(i===today?" today":"")+'"><div class="cal-day">'+n+(i===today?" · 今天":"")+'</div><div class="cal-items">'
@@ -1971,22 +2195,22 @@ function shareFavImage(){
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;
   var ctx=cv.getContext("2d");
   ctx.fillStyle="#0a0d13";ctx.fillRect(0,0,W,H);
-  ctx.fillStyle="#2dd4a8";ctx.fillRect(0,0,W,6);
+  ctx.fillStyle="#f5f5f7";ctx.fillRect(0,0,W,6);
   ctx.fillStyle="#f2f4f8";ctx.font="800 40px sans-serif";
   ctx.fillText("我的追剧片单",44,74);
-  ctx.fillStyle="#9aa3b2";ctx.font="24px sans-serif";
+  ctx.fillStyle="#a2a2a2";ctx.font="24px sans-serif";
   ctx.fillText(new Date().toLocaleDateString("zh-CN")+" · 共 "+keys.length+" 部",44,116);
   items.forEach(function(it,i){
     var y=170+i*rowH;
-    ctx.fillStyle=i<3?"#2dd4a8":"#6b7382";ctx.font="800 28px sans-serif";
+    ctx.fillStyle=i<3?"#f5f5f7":"#727272";ctx.font="800 28px sans-serif";
     ctx.fillText(String(i+1),44,y);
     ctx.fillStyle="#f2f4f8";ctx.font="600 29px sans-serif";
     var t=it.title;while(ctx.measureText(t).width>430&&t.length>4)t=t.slice(0,-1);
     ctx.fillText(t,104,y);
-    ctx.fillStyle="#9aa3b2";ctx.font="23px sans-serif";
+    ctx.fillStyle="#a2a2a2";ctx.font="23px sans-serif";
     ctx.fillText(statusLine(it),104+Math.min(440,ctx.measureText(t).width+18),y);
   });
-  ctx.fillStyle="#6b7382";ctx.font="22px sans-serif";
+  ctx.fillStyle="#727272";ctx.font="22px sans-serif";
   ctx.fillText("热播榜 · 全平台影视热榜",44,H-26);
   cv.toBlob(function(blob){
     if(!blob){toast("生成失败，试试复制文本");return;}
@@ -2005,7 +2229,7 @@ function shareFavImage(){
 }
 function renderFav(){
   var keys=Object.keys(favs).sort(function(a,b){return (favs[b].savedAt||0)-(favs[a].savedAt||0);});
-  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回总览</button><h2 class="page-title">我的收藏</h2></div>';
+  var html='<div class="page-top"><h2 class="page-title">我的收藏</h2></div>';
   if(!keys.length){
     html+=emptyHTML("还没收藏","在任意榜单点海报右上角的 ☆ 就能收藏，更新到几集会在这里显示");
     setViewHTML(html);return;
@@ -2033,7 +2257,7 @@ function renderShenzuo(){
     return it.kind==="动漫"||it.kind==="动画电影";
   }
   var allItems=shenzuoItems(),all=ratingFilter(allItems.filter(inKind));
-  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回总览</button><h2 class="page-title">♛ 神作专区</h2></div>'
+  var html='<div class="page-top"><h2 class="page-title">♛ 神作专区</h2></div>'
     +'<div class="toggle" role="tablist">'
     +["全部","剧集","电影","动漫"].map(function(c){
       return '<button data-szcat="'+c+'" class="'+(kind===c?"on":"")+'">'+c+'</button>';}).join("")
@@ -2322,7 +2546,7 @@ function renderTrakt(){
   var user=traktUser(),client=traktClient();
   if(!traktData){var c=traktCacheRead();if(c)traktData=c.data;}
   var gearSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.23.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1Z"/></svg>';
-  var html='<div class="trakt-top"><button class="page-back" data-back aria-label="返回总览">‹ 返回</button>'
+  var html='<div class="trakt-top">'
     +'<h2 class="page-title">我的 Trakt</h2><span class="spacer"></span>'
     +'<button class="trakt-refresh" data-trakt-refresh'+(traktLoading?" disabled":"")+'>'
     +(traktLoading?"拉取中…":"↻ 刷新")+'</button>'
@@ -2375,7 +2599,7 @@ function renderTrakt(){
   var traktEmpty=!d.history.length&&!d.watched.length;
   if(traktEmpty)html+='<div class="trakt-state">暂无记录，去 Hills/SenPlayer 看一集同步后回来刷新。</div>';
   /* 追剧日历 */
-  html+='<section>'+secHead("追剧日历","","#3ddc97");
+  html+='<section>'+secHead("追剧日历","","#f5f5f7");
   if(d.calendar&&d.calendar.length){
     var week="";
     d.calendar.forEach(function(x){
@@ -2395,7 +2619,7 @@ function renderTrakt(){
   }else html+='<div class="trakt-state">暂无下一集安排。在追的连载剧更新后，这里显示播出日期。</div>';
   html+='</section>';
   /* 在看进度 */
-  html+='<section>'+secHead("在看进度","","#2dd4a8");
+  html+='<section>'+secHead("在看进度","","#f5f5f7");
   if(inProg.length){
     html+='<div class="trakt-list">'+inProg.slice(0,30).map(function(w){
       var e=ent(w.key),disp=traktDisplay(e,siteMap);
@@ -2417,7 +2641,7 @@ function renderTrakt(){
   html+='</section>';
   /* 最近观看：同一部剧多集合并成一条（剧名+看到第几集+共几集+最近观看时间），
      点开看各集明细，不再一集一行刷屏；电影保持一条，点开在本站搜 */
-  html+='<section>'+secHead("最近观看","","#4cc3ff");
+  html+='<section>'+secHead("最近观看","","#f5f5f7");
   if(d.history.length){
     var watchedByKey={};
     d.watched.forEach(function(w){watchedByKey[w.key]=w;});
@@ -2744,7 +2968,7 @@ function renderSearch(){
     if(it._group==="index"&&!labels.length)push("片库");
     return labels.join(" · ")||"—";
   }
-  var html='<div class="page-top"><button class="page-back" data-back aria-label="返回上一页">‹ 返回</button><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>';
+  var html='<div class="page-top"><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>';
   var _anyBusy=searchIndexLoading||tmdbSearching===q||Object.keys(EXT_LABEL).some(function(src){return extSearching[src+"|"+q];});
   if(!hits.length){
     html+=emptyHTML(_anyBusy?"正在搜索…":"没搜到",_anyBusy?"":"去外部站查查：");
@@ -2757,7 +2981,7 @@ function renderSearch(){
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">TMDB 搜索中…</div>';
   if(tmdbKey()&&tmdbSearchErr[q])
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'+esc(tmdbSearchErr[q])
-      +' <button data-tmdb-retry style="border:0;background:none;color:var(--accent,#2dd4a8);font-weight:700;padding:0">重试</button></div>';
+      +' <button data-tmdb-retry style="border:0;background:none;color:var(--accent,#f5f5f7);font-weight:700;padding:0">重试</button></div>';
   var extBusy=Object.keys(EXT_LABEL).filter(function(src){return extSearching[src+"|"+q];});
   if(extBusy.length)
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'
@@ -2766,7 +2990,7 @@ function renderSearch(){
   if(extErrs.length)
     html+='<div style="margin-top:16px;font-size:13px;color:var(--muted)">'
       +extErrs.map(function(src){return esc(extErr[src+"|"+q]);}).join("；")
-      +' <button data-ext-retry style="border:0;background:none;color:var(--accent,#2dd4a8);font-weight:700;padding:0">重试</button></div>';
+      +' <button data-ext-retry style="border:0;background:none;color:var(--accent,#f5f5f7);font-weight:700;padding:0">重试</button></div>';
   html+='<div class="ext-links" style="margin-top:20px">'
     +'<a class="ext-btn" target="_blank" rel="noopener" href="https://search.douban.com/movie/subject_search?search_text='+encodeURIComponent(q)+'">去豆瓣搜「'+esc(q)+'」›</a>'
     +(tmdbKey()?"":'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a>')+'</div>';
@@ -2791,10 +3015,6 @@ function renderSearch(){
   setViewHTML(html);
 }
 function render(){
-  var bb=$("#backBtn"),showBack=!!state.query.trim()||state.view!=="home";
-  bb.classList.toggle("show",showBack);
-  document.querySelector("header").classList.toggle("has-back",showBack);
-  bb.setAttribute("aria-label",state.query.trim()?"返回上一页":"返回总览");
   document.querySelectorAll("#bottomNav button").forEach(function(b){
     b.classList.toggle("on",!state.query&&b.dataset.view===state.view);
   });
@@ -2840,6 +3060,7 @@ function rhythm(it){
 var detailDisplayRank=null;
 function openDetail(k,listId,opts){
   var it=findItem(k,listId);if(!it)return;
+  if(!currentSheet){detailReturnScroll=window.scrollY;rememberScroll();}
   if(opts&&"displayRank" in opts)detailDisplayRank=opts.displayRank;
   detailKey=k;
   var fav=!!favs[k];
@@ -2896,6 +3117,7 @@ function openDetail(k,listId,opts){
 function closeSheetsDirect(){
   mask.classList.remove("show");sheet.classList.remove("show");
   document.body.style.overflow="";detailKey=null;currentSheet=null;
+  if(detailReturnScroll!=null){var y=detailReturnScroll;detailReturnScroll=null;restoreScroll(y);}
 }
 mask.addEventListener("click",requestCloseSheets);
 document.addEventListener("keydown",function(e){
@@ -2921,31 +3143,35 @@ function toggleFav(k,listId){
     favs[k]={item:snap,savedEp:epNum(it.episodeText),savedAt:Date.now()};
     toast("已收藏「"+it.title+"」");
   }
-  if(!persistFavs())toast("收藏没存上：本机存储已满");render();
+  if(!persistFavs())toast("收藏没存上：本机存储已满");
+  var fy=window.scrollY;render();
+  if(!currentSheet&&Math.abs(window.scrollY-fy)>2)window.scrollTo({top:fy});
   if(detailKey===k)openDetail(k,listId,{skipHistory:true});
 }
 
 /* ---------- navigation & events ---------- */
-function go(view,sub,kind){
-  if(view==="home"){goHome();return;}
+function go(view,sub,kind,viaNav){
+  /* 点当前已选中的底栏图标：回顶部，并清掉该页滚动记忆 */
+  if(viaNav&&view===state.view&&!state.query.trim()&&!currentSheet){
+    viewScroll[view]=0;window.scrollTo({top:0,behavior:"smooth"});return;
+  }
+  rememberScroll();
+  /* 底栏切换回到该页刚才的位置；完整榜等入口（非底栏）从顶部看起 */
+  var targetScroll=viaNav?(viewScroll[view]||0):0;
+  if(view==="home"){goHome(targetScroll);return;}
   if(view==="trakt")traktAutoTried=false;
   var fromHome=state.view==="home"&&!state.query.trim();
   state.view=view;state.query="";$("#searchInput").value="";$("#clearSearch").classList.remove("show");
   if(sub&&state.sub[view]!==undefined)state.sub[view]=sub;
   if(kind)state.kind=(kind==="movies"?"movie":kind);
-  persistState();render();window.scrollTo({top:0,behavior:"smooth"});
-  commitNav(fromHome?"push":"replace",0);
+  viewScroll[view]=targetScroll;
+  persistState();render();restoreScroll(targetScroll);
+  commitNav(fromHome?"push":"replace",targetScroll);
 }
 $("#bottomNav").addEventListener("click",function(e){
-  var b=e.target.closest("button[data-view]");if(!b)return;go(b.dataset.view);
+  var b=e.target.closest("button[data-view]");if(!b)return;go(b.dataset.view,null,null,true);
 });
-$("#backBtn").addEventListener("click",function(){
-  if(state.query.trim())goBackOne();else goHome();
-});
-document.querySelector(".logo").addEventListener("click",goHome);
 viewEl.addEventListener("click",function(e){
-  var back=e.target.closest("[data-back]");
-  if(back){if(state.query.trim())goBackOne();else goHome();return;}
   var star=e.target.closest("[data-star]");
   if(star){e.stopPropagation();toggleFav(star.dataset.star,star.dataset.list);return;}
   var hg=e.target.closest("[data-home-group]");
@@ -3026,7 +3252,10 @@ viewEl.addEventListener("click",function(e){
     return;
   }
   if(e.target.closest("[data-rating8]")){
-    state.rating8=!state.rating8;persistState();render();commitNav("replace",0);return;
+    state.rating8=!state.rating8;persistState();
+    var ry=window.scrollY;render();
+    if(Math.abs(window.scrollY-ry)>2)window.scrollTo({top:ry});
+    commitNav("replace",ry);return;
   }
   if(e.target.closest("[data-trakt-settings]")){
     traktSettingsOpen=!traktSettingsOpen;renderTrakt();return;
@@ -3057,7 +3286,12 @@ viewEl.addEventListener("click",function(e){
   var ml=e.target.closest("[data-more-list]");
   if(ml){var lid=ml.dataset.moreList;LIST_SHOWN[lid]=(LIST_SHOWN[lid]||30)+30;render();return;}
   var szc=e.target.closest("[data-szcat]");
-  if(szc){state.szCat=szc.dataset.szcat;persistState();render();commitNav("replace");return;}
+    if(szc){state.szCat=szc.dataset.szcat;persistState();
+      var sy=window.scrollY;render();
+      if(Math.abs(window.scrollY-sy)>2)window.scrollTo({top:sy});
+      commitNav("replace",sy);return;}
+  var pickBtn=e.target.closest("[data-pick-open]");
+  if(pickBtn){openPickSheet(pickBtn.dataset.pickOpen);return;}
   var chip=e.target.closest("[data-chip]");
   if(chip){state.sub[state.view]=chip.dataset.chip;
     var ck=KIND_LISTS[chip.dataset.chip];
@@ -3068,7 +3302,10 @@ viewEl.addEventListener("click",function(e){
     }
     persistState();render();window.scrollTo({top:0,behavior:"smooth"});commitNav("replace",0);return;}
   var kind=e.target.closest("[data-kind]");
-  if(kind){state.kind=kind.dataset.kind;persistState();render();commitNav("replace");return;}
+    if(kind){state.kind=kind.dataset.kind;persistState();
+      var ky=window.scrollY;render();
+      if(Math.abs(window.scrollY-ky)>2)window.scrollTo({top:ky});
+      commitNav("replace",ky);return;}
   var more=e.target.closest("[data-goto]");
   if(more){var p=more.dataset.goto.split(":");go(p[0],p[1],p[2]);return;}
   if(e.target.closest("[data-share-img]")){shareFavImage();return;}
@@ -3109,22 +3346,55 @@ var toTop=$("#toTop");
 var _scRaf=0;window.addEventListener("scroll",function(){if(_scRaf)return;_scRaf=requestAnimationFrame(function(){_scRaf=0;toTop.classList.toggle("show",window.scrollY>600);});},{passive:true});
 toTop.addEventListener("click",function(){window.scrollTo({top:0,behavior:"smooth"});});
 
-/* pull to refresh */
-var ptr=$("#ptr"),ptrStart=null,ptrReady=false;
+/* pull to refresh：只在页面顶部、明确纵向下拉时触发。
+   横滑分组胶囊/海报条、斜滑、页面已滚动一律不触发（此前只看 dy，
+   滑分组时斜带一点就误触刷新）。 */
+var ptr=$("#ptr"),ptrStartX=null,ptrStartY=null,ptrReady=false;
+var _barStartX=null,_barStartY=null,_barDragged=false,_suppressClickUntil=0;
+var _HSCROLL=".home-groups,.chips,.strip5,.strip10,.hero-track";
+function ptrReset(hide){
+  ptrStartX=null;ptrStartY=null;ptrReady=false;
+  if(hide)ptr.classList.remove("show");
+}
 document.addEventListener("touchstart",function(e){
-  ptrStart=(window.scrollY<=0&&!sheet.classList.contains("show"))?e.touches[0].clientY:null;ptrReady=false;
+  var t=e.touches[0],inBar=e.target.closest&&e.target.closest(_HSCROLL);
+  _barTouching=!!inBar;_barDragged=false;
+  _barStartX=inBar?t.clientX:null;_barStartY=inBar?t.clientY:null;
+  var blocked=inBar||sheet.classList.contains("show")
+    ||(e.target.closest&&e.target.closest("header,nav,input,textarea,select"));
+  ptrStartX=(!blocked&&window.scrollY<=0)?t.clientX:null;
+  ptrStartY=ptrStartX==null?null:t.clientY;
+  ptrReady=false;
 },{passive:true});
 document.addEventListener("touchmove",function(e){
-  if(ptrStart==null)return;
-  var dy=e.touches[0].clientY-ptrStart;
-  if(dy>70){ptr.classList.add("show");ptr.textContent="松开刷新…";ptrReady=true;}
-  else if(dy>20){ptr.classList.add("show");ptr.textContent="下拉刷新";ptrReady=false;}
+  var t=e.touches[0];
+  if(_barStartX!=null&&Math.abs(t.clientX-_barStartX)>12)_barDragged=true;
+  if(ptrStartY==null)return;
+  var dx=t.clientX-ptrStartX,dy=t.clientY-ptrStartY;
+  /* 横向占优或页面已离开顶部：本次触摸作废，不再判下拉 */
+  if(window.scrollY>0||Math.abs(dx)>36){ptrReset(true);return;}
+  if(dy>80&&dy>Math.abs(dx)*1.5){ptr.classList.add("show");ptr.textContent="松开刷新…";ptrReady=true;}
+  else if(dy>28&&dy>Math.abs(dx)){ptr.classList.add("show");ptr.textContent="下拉刷新";ptrReady=false;}
+  else{ptr.classList.remove("show");ptrReady=false;}
 },{passive:true});
-document.addEventListener("touchend",function(){
+function ptrEnd(){
   if(ptrReady)loadData(true);
-  ptrStart=null;ptrReady=false;
+  ptrReset(false);
   setTimeout(function(){ptr.classList.remove("show");},350);
-});
+  if(_barDragged){_suppressClickUntil=Date.now()+450;_barMomentumUntil=Date.now()+900;}
+  _barTouching=false;_barStartX=null;_barStartY=null;_barDragged=false;
+}
+document.addEventListener("touchend",ptrEnd,{passive:true});
+document.addEventListener("touchcancel",function(){
+  ptrReset(true);
+  _barTouching=false;_barStartX=null;_barStartY=null;_barDragged=false;
+},{passive:true});
+/* 横滑分组条后松手落在某个胶囊上时，吞掉这次 click，避免误跳分区看着像刷新 */
+document.addEventListener("click",function(e){
+  if(Date.now()<_suppressClickUntil&&e.target.closest&&e.target.closest(_HSCROLL)){
+    e.preventDefault();e.stopPropagation();
+  }
+},true);
 
 /* ---------- data loading ---------- */
 var OWN_CDN="https://cdn.jsdelivr.net/gh/zenith720/re-bo-bang@main/";
@@ -3203,7 +3473,15 @@ function loadData(isRefresh){
       banner.classList.add("show");
       $("#retryBtn").addEventListener("click",function(){loadData(true);});
     }else banner.classList.remove("show");
+    var keepY=window.scrollY,keepGroup=state.homeGroup;
     render();
+    /* 数据刷新重渲染不得把用户从当前分组/位置拉走 */
+    if(!_jumpGroup&&keepY>0&&!state.query.trim()&&!currentSheet){
+      if(state.view==="home"&&state.homeGroup!==keepGroup)setHomeGroupUI(keepGroup);
+      if(Math.abs(window.scrollY-keepY)>2)restoreScroll(keepY);
+      viewScroll[state.view]=keepY;
+      if(navStack[navIndex])navStack[navIndex].scroll=keepY;
+    }
     if(isRefresh)toast(failed.length?"已刷新，部分榜单未拉到":"已是最新榜单");
   });
 }

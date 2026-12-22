@@ -2637,12 +2637,23 @@ document.addEventListener("touchend",function(){
 /* ---------- data loading ---------- */
 function fetchJSON(path){
   var bust="?t="+Math.floor(Date.now()/36e5);
-  return fetch(CDN+path+bust,{cache:"no-cache"}).then(function(r){
-    if(!r.ok)throw new Error(r.status);return r.json();
-  }).catch(function(){
-    return fetch(RAW+path,{cache:"no-cache"}).then(function(r){
-      if(!r.ok)throw new Error(r.status);return r.json();});
-  });
+  function tryFetch(url){
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},10000):null;
+    var opts={cache:"no-cache"};
+    if(ctrl)opts.signal=ctrl.signal;
+    return fetch(url,opts).then(function(r){
+      if(timer)clearTimeout(timer);
+      if(!r.ok)throw new Error(r.status);return r.json();
+    }).catch(function(e){
+      if(timer)clearTimeout(timer);throw e;
+    });
+  }
+  /* 两个源并行竞速，谁先回来用谁；任一源卡住都不会拖住整页 */
+  if(window.Promise&&Promise.any){
+    return Promise.any([tryFetch(CDN+path+bust),tryFetch(RAW+path)]);
+  }
+  return tryFetch(CDN+path+bust).catch(function(){return tryFetch(RAW+path);});
 }
 /* 离线缓存：上次成功拉到的榜单存本机，断网/打开瞬间先显示缓存再刷新 */
 function readCache(){

@@ -1463,7 +1463,7 @@ function cardHTML(it,opts){
     +((!opts.hideRank&&rankNum)?' data-rank="'+rankNum+'"':"")+' aria-label="'
     +esc((opts.hideRank?"":"第"+rankNum+"名 ")+it.title+(badge?"（"+badge+"）":"")+(watched?"（已看）":""))+'">'
     +'<div class="poster'+(opts.hideRank?" no-rank":"")+'"><div class="noimg">'+esc(it.title)+'</div>'
-    +(it.posterPath?'<img loading="lazy" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")
+    +(it.posterPath?'<img referrerpolicy="no-referrer" loading="lazy" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")
     +(opts.hideRank?"":'<span class="rank'+((rankNum<=3)?" r"+rankNum:"")+'" title="第'+rankNum+'名">'+rankNum+'</span>')
     +(watched?'<span class="watched-badge" title="Trakt 已看">✓</span>':"")
     +(opts.countBadge?'<span class="count-badge">'+esc(opts.countBadge)+'</span>'
@@ -1568,7 +1568,7 @@ function miniRowHTML(it,listId,subText,pillText,pillCls){
   var k=keyOf(it);
   return '<button class="mini-row" data-open="'+esc(k)+'" data-list="'+esc(listId||"")+'" aria-label="'+esc(it.title)+'">'
     +'<span class="mini-thumb"><i>'+esc(String(it.title||"影").slice(0,1))+'</i>'
-    +(it.posterPath?'<img loading="lazy" alt="" src="'+esc(posterUrl(it.posterPath,"w185"))+'" onerror="this.remove()">':"")
+    +(it.posterPath?'<img referrerpolicy="no-referrer" loading="lazy" alt="" src="'+esc(posterUrl(it.posterPath,"w185"))+'" onerror="this.remove()">':"")
     +'</span><span class="mini-main"><span class="mini-title">'+esc(it.title)+'</span>'
     +'<span class="mini-sub">'+esc(subText)+'</span></span>'
     +'<span class="mini-pill '+pillCls+'">'+esc(pillText)+'</span></button>';
@@ -2165,7 +2165,7 @@ function traktDisplay(ent,siteMap){
 }
 function traktPosterHTML(disp){
   return '<span class="trakt-poster"><i>'+esc(String(disp.title||"剧").slice(0,1))+'</i>'
-    +(disp.poster?'<img loading="lazy" alt="'+esc(disp.title)+' 海报" src="'+esc(disp.poster)+'" onerror="this.remove()">':"")
+    +(disp.poster?'<img referrerpolicy="no-referrer" loading="lazy" alt="'+esc(disp.title)+' 海报" src="'+esc(disp.poster)+'" onerror="this.remove()">':"")
     +'</span>';
 }
 function traktTitleHTML(disp,year){
@@ -2536,10 +2536,10 @@ function openDetail(k,listId,opts){
   if(it.origTitle)rows.push(["原名",esc(it.origTitle)]);
   var meta=[it.releaseDate?fmtDate(it.releaseDate).slice(0,4):"",it.genre,epTextNorm(it.episodeText)].filter(Boolean).join(" · ");
   sheet.innerHTML='<div class="sheet-bar"><button class="sheet-back" data-sheet-back aria-label="返回上一页">‹ 返回</button><i></i><button class="sheet-close" data-sheet-close aria-label="关闭详情">✕</button></div>'
-    +'<div class="backdrop">'+(it.backdropPath?'<img alt="" src="'+esc(posterUrl(it.backdropPath,"w780"))+'" onerror="this.remove()">':"")+'</div>'
+    +'<div class="backdrop">'+(it.backdropPath?'<img referrerpolicy="no-referrer" alt="" src="'+esc(posterUrl(it.backdropPath,"w780"))+'" onerror="this.remove()">':"")+'</div>'
     +'<div class="sheet-body"><div class="sheet-top">'
     +'<div class="poster"><div class="noimg">'+esc(it.title)+'</div>'
-    +(it.posterPath?'<img alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")+'</div>'
+    +(it.posterPath?'<img referrerpolicy="no-referrer" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" onerror="this.remove()">':"")+'</div>'
     +'<div><h3>'+esc(it.title)+'</h3><div class="meta-line">'+esc(meta)+'</div></div></div>'
     +'<button class="fav-btn'+(fav?" on":"")+'" data-sheet-fav="'+esc(k)+'">'+(fav?"★ 已收藏 · 点按取消":"☆ 收藏追更")+'</button>'
     +'<div class="ext-links">'

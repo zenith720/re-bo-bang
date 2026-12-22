@@ -433,13 +433,53 @@ def parse_bili_rank(item, kind):
                      year=clean_year(episode), episode=episode, rating=rating)
 
 
+_BILI_PUB_CACHE = {}
+_BILI_PUB_LOCK = threading.Lock()
+
+
+def bili_pub_date(season_id):
+    """榜单接口不带年份（电影靠集数文案里的上映日期才有），
+    其余类别到 season 详情取 publish.pub_time（B站上线日期）补年份。
+    失败返回空，不拖垮整榜。"""
+    sid = str(season_id or "")
+    if not sid:
+        return ""
+    with _BILI_PUB_LOCK:
+        if sid in _BILI_PUB_CACHE:
+            return _BILI_PUB_CACHE[sid]
+    date = ""
+    try:
+        result = bili_get("/pgc/view/web/season", {"season_id": sid})
+        publish = result.get("publish") or {}
+        if not publish.get("unknow_pub_date"):
+            m = re.match(r"(\d{4}-\d{2}-\d{2})", str(publish.get("pub_time") or ""))
+            if m and clean_year(m.group(1)):
+                date = m.group(1)
+    except Exception:  # noqa: BLE001
+        date = ""
+    with _BILI_PUB_LOCK:
+        _BILI_PUB_CACHE[sid] = date
+    return date
+
+
 def collect_bili_rank(kind, target):
     rows = bili_get("/pgc/web/rank/list",
                     {"day": 3, "season_type": BILI_RANK_TYPES[kind]}).get("list") or []
     ranks = [r.get("rank") for r in rows if isinstance(r.get("rank"), int)]
     if ranks != sorted(ranks):
         raise RuntimeError(f"bilibili {kind} rank 字段非升序，拒绝输出以免乱序")
-    return dedupe_keep_order([parse_bili_rank(r, kind) for r in rows])[:target]
+    items = dedupe_keep_order([parse_bili_rank(r, kind) for r in rows])[:target]
+    # 给缺年份的条目补上线日期（电影已有上映年份的不动，避免上线年≠上映年）
+    missing = [it for it in items if it and not it["year"]]
+    if missing:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            dates = pool.map(
+                lambda it: bili_pub_date(it["cid"][4:]), missing)
+            for it, date in zip(missing, dates):
+                if date:
+                    it["year"] = date[:4]
+                    it["releaseDate"] = date
+    return items
 
 
 def parse_bili_index(item, kind, year=""):

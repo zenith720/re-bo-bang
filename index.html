@@ -946,7 +946,8 @@ var FILES={
   upcoming:{path:"douban-upcoming.json",label:"豆瓣待播"},
   theater:{path:"theater-data.json",label:"剧场片单"},
   flix:{path:"flixpatrol/world.json",label:"FlixPatrol 海外榜"},
-  flixIndex:{path:"flixpatrol/index.json",label:"FlixPatrol 索引"}
+  flixIndex:{path:"flixpatrol/index.json",label:"FlixPatrol 索引"},
+  own:{path:"data/platform-rank.json",label:"平台热度榜",own:true}
 };
 /* 全站平台固定顺序：腾讯视频、爱奇艺、优酷、芒果TV、B站、Netflix、HBO Max、Disney+ */
 var PLAT_ORDER=["腾讯视频","爱奇艺","优酷","芒果TV","B站","Netflix","HBO Max","Disney+"];
@@ -971,7 +972,7 @@ try{var saved=JSON.parse(localStorage.getItem("rb-state")||"null");
 /* 每次打开固定落在总览「全部」顶部、综合热播第一：不恢复上次页面与滚动位置 */
 state.view="home";state.homeGroup="全部";
 if(state.kind==="movies")state.kind="movie";
-if(["tv","movie","show","anime"].indexOf(state.kind)<0)state.kind="tv";
+if(["tv","movie","show","anime","doc","fanju"].indexOf(state.kind)<0)state.kind="tv";
 try{if("scrollRestoration" in history)history.scrollRestoration="manual";}catch(e){}
 window.scrollTo(0,0);
 function persistState(){try{localStorage.setItem("rb-state",JSON.stringify({view:state.view,sub:state.sub,kind:state.kind,szCat:state.szCat,homeGroup:state.homeGroup}));}catch(e){}}
@@ -1143,7 +1144,7 @@ function notePlatform(it,name){if(!name)return;var k=keyOf(it);
 
 function buildData(d){
   LISTS={};ORDER={domestic:[],anime:[],overseas:[]};PLATFORMS_OF={};OCC={};latestUpdate=null;
-  ["guduo","douban","qq","mgtv","bangumi","flix"].forEach(function(k){
+  ["guduo","douban","qq","mgtv","bangumi","flix","own"].forEach(function(k){
     if(!d[k])return;var u=d[k].last_updated||d[k].updatedAt||d[k].billboard_date;
     var dt=parseDate(u);if(dt&&(!latestUpdate||dt>latestUpdate))latestUpdate=dt;});
 
@@ -1159,22 +1160,43 @@ function buildData(d){
   addList("guduo-tv","综合热播·电视剧",null,plain(guduoCats["剧集"],"","剧集"),
     {sub:"全平台电视剧热度榜，按热度从高到低排 · 含仍在热播的老剧，看卡片年份分辨",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#2dd4a8"});
   var qqUpd=d.qq&&d.qq.updatedAt;
-  addList("qq-tv","腾讯视频·电视剧",null,qqItems("tv","qq"),{sub:"腾讯视频电视剧看点推荐位，按热度从高到低排 · 数据源给腾讯的推荐位每类只有约12条，所以比爱奇艺（60条）少，不是漏排 · 混有老剧推荐，看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.qq.color});
-  addList("qq-movie","腾讯视频·电影",null,qqItems("movie","qq"),{sub:"腾讯视频电影看点推荐位，按热度从高到低排 · 数据源给腾讯的推荐位每类只有约12条，所以比爱奇艺（46条）少，不是漏排",src:"平台看点源",updated:qqUpd,color:PLAT.qq.color});
-  addList("qq-show","腾讯视频·综艺",null,qqItems("variety","qq"),{sub:"腾讯视频综艺看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.qq.color});
-  addList("qq-anime","腾讯视频·动漫",null,qqItems("anime","qq"),{sub:"腾讯视频动漫看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.qq.color});
-  addList("iq-tv","爱奇艺·电视剧",null,qqItems("tv","iq"),{sub:"爱奇艺电视剧看点推荐位全量，按热度从高到低排 · 混有老剧推荐（比如狂飙），看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
-  addList("iq-movie","爱奇艺·电影",null,qqItems("movie","iq"),{sub:"爱奇艺电影看点推荐位全量，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
-  addList("iq-show","爱奇艺·综艺",null,qqItems("variety","iq"),{sub:"爱奇艺综艺看点推荐位全量，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
-  addList("iq-anime","爱奇艺·动漫",null,qqItems("anime","iq"),{sub:"爱奇艺动漫看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.iq.color});
-  addList("yk-tv","优酷·电视剧",null,qqItems("tv","yk"),{sub:"优酷电视剧看点推荐位，按热度从高到低排 · 数据源暂无优酷电影榜（点上方「电影·暂无」看说明）· 混有老剧推荐，看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
-  addList("yk-show","优酷·综艺",null,qqItems("variety","yk"),{sub:"优酷综艺看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
-  addList("yk-anime","优酷·动漫",null,qqItems("anime","yk"),{sub:"优酷动漫看点推荐位，按热度从高到低排",src:"平台看点源",updated:qqUpd,color:PLAT.yk.color});
-  addList("mgtv-tv","芒果TV·电视剧",null,plain(d.mgtv&&d.mgtv.tv,"芒果TV","剧集"),
-    {sub:"芒果TV电视剧热播，按热度从高到低排 · 数据源暂无芒果电影榜（点上方「电影·暂无」看说明）· 含老剧，看卡片年份分辨",src:"芒果TV",updated:d.mgtv&&d.mgtv.last_updated,color:PLAT.mgtv.color});
-  addList("mgtv-show","芒果TV·综艺",null,plain(d.mgtv&&d.mgtv.show,"芒果TV","综艺"),
-    {sub:"芒果TV综艺热播全量，按热度从高到低排",src:"芒果TV",updated:d.mgtv&&d.mgtv.last_updated,color:PLAT.mgtv.color});
-  addList("bili-anime","B站·动漫",null,qqItems("anime","bili"),{sub:"B站动漫/国创看点推荐位，按热度从高到低排 · 数据源只给B站动漫/国创推荐位，没有B站电视剧/电影榜（点上方「电视剧·暂无」看说明）· 看卡片年份和集数分辨新旧",src:"平台看点源",updated:qqUpd,color:PLAT.bili.color});
+  var ownLists=(d.own&&d.own.lists)||{}, ownUpd=d.own&&d.own.updatedAt;
+  /* 平台热度榜：优先自有采集 data/platform-rank.json（每类封顶 30 条，平台返回顺序原样，
+     keepOrder 不按 TMDB popularity 重排）；自有数据缺失的类回退看点源，同样封顶 30、保序。 */
+  function platList(id,title,src,kind,fallback){
+    var raw=ownLists[id]||[];
+    var items=raw.length?raw.slice(0,30).map(function(x){
+        var it=norm(x,PLAT[src].name,CH_KIND[kind]||KIND_LABEL[kind]);
+        notePlatform(it,PLAT[src].name);
+        (x.alsoOn||[]).forEach(function(o){if(PLAT[o])notePlatform(it,PLAT[o].name);});
+        return it;})
+      :(fallback||[]).slice(0,30);
+    addList(id,title,null,items,{sub:title,src:raw.length?"平台热度榜":"平台看点源",
+      updated:raw.length?ownUpd:qqUpd,color:PLAT[src].color,keepOrder:true});
+  }
+  platList("qq-tv","腾讯视频·电视剧","qq","tv",qqItems("tv","qq"));
+  platList("qq-movie","腾讯视频·电影","qq","movie",qqItems("movie","qq"));
+  platList("qq-show","腾讯视频·综艺","qq","show",qqItems("variety","qq"));
+  platList("qq-anime","腾讯视频·动漫","qq","anime",qqItems("anime","qq"));
+  platList("iq-tv","爱奇艺·电视剧","iq","tv",qqItems("tv","iq"));
+  platList("iq-movie","爱奇艺·电影","iq","movie",qqItems("movie","iq"));
+  platList("iq-show","爱奇艺·综艺","iq","show",qqItems("variety","iq"));
+  platList("iq-anime","爱奇艺·动漫","iq","anime",qqItems("anime","iq"));
+  platList("yk-tv","优酷·电视剧","yk","tv",qqItems("tv","yk"));
+  platList("yk-movie","优酷·电影","yk","movie",qqItems("movie","yk"));
+  platList("yk-show","优酷·综艺","yk","show",qqItems("variety","yk"));
+  platList("yk-anime","优酷·动漫","yk","anime",qqItems("anime","yk"));
+  platList("mgtv-tv","芒果TV·电视剧","mgtv","tv",plain(d.mgtv&&d.mgtv.tv,"芒果TV","剧集"));
+  platList("mgtv-movie","芒果TV·电影","mgtv","movie",[]);
+  platList("mgtv-show","芒果TV·综艺","mgtv","show",plain(d.mgtv&&d.mgtv.show,"芒果TV","综艺"));
+  platList("mgtv-anime","芒果TV·动漫","mgtv","anime",[]);
+  platList("mgtv-doc","芒果TV·纪录片","mgtv","doc",[]);
+  platList("bili-tv","B站·电视剧","bili","tv",[]);
+  platList("bili-movie","B站·电影","bili","movie",[]);
+  platList("bili-show","B站·综艺","bili","show",[]);
+  platList("bili-anime","B站·国创","bili","anime",qqItems("anime","bili"));
+  platList("bili-fanju","B站·番剧","bili","fanju",[]);
+  platList("bili-doc","B站·纪录片","bili","doc",[]);
   addList("douban-tv","豆瓣热榜·电视剧",null,plain(d.douban&&d.douban.tv,"","剧集"),
     {sub:"豆瓣用户近期热门电视剧全量，按热度从高到低排 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#00b51d"});
   addList("douban-cn","豆瓣国产",null,plain(d.douban&&d.douban.tv_domestic,"","剧集"),
@@ -1453,6 +1475,9 @@ function cardHTML(it,opts){
 function findItem(k,listId){
   if(listId&&LISTS[listId]){var hit=LISTS[listId].items.filter(function(it){return keyOf(it)===k;})[0];if(hit)return hit;}
   var p=SEARCH_POOL.filter(function(it){return keyOf(it)===k;})[0];if(p)return p;
+  if(SEARCH_INDEX_ITEMS[k])return SEARCH_INDEX_ITEMS[k];
+  var th=tmdbHitsCache[state.query.trim()]||[];
+  var tHit=th.filter(function(it){return keyOf(it)===k;})[0];if(tHit)return tHit;
   if(favs[k])return favs[k].item;
   return null;
 }
@@ -1465,9 +1490,9 @@ function secHead(title,hint,color,moreAction){
 var KIND_LISTS={
   qq:{tv:"qq-tv",movie:"qq-movie",show:"qq-show",anime:"qq-anime"},
   iq:{tv:"iq-tv",movie:"iq-movie",show:"iq-show",anime:"iq-anime"},
-  yk:{tv:"yk-tv",show:"yk-show",anime:"yk-anime"},
-  mgtv:{tv:"mgtv-tv",show:"mgtv-show"},
-  bili:{anime:"bili-anime"},
+  yk:{tv:"yk-tv",movie:"yk-movie",show:"yk-show",anime:"yk-anime"},
+  mgtv:{tv:"mgtv-tv",movie:"mgtv-movie",show:"mgtv-show",anime:"mgtv-anime",doc:"mgtv-doc"},
+  bili:{tv:"bili-tv",movie:"bili-movie",show:"bili-show",anime:"bili-anime",fanju:"bili-fanju",doc:"bili-doc"},
   netflix:{tv:"netflix-tv",movie:"netflix-movies"},
   hbo:{tv:"hbo-tv",movie:"hbo-movies"},
   disney:{tv:"disney-tv",movie:"disney-movies"},
@@ -1475,7 +1500,7 @@ var KIND_LISTS={
   apple:{tv:"apple-tv",movie:"apple-movies"},
   paramount:{tv:"paramount-tv",movie:"paramount-movies"}
 };
-var KIND_LABEL={tv:"电视剧",movie:"电影",show:"综艺",anime:"动漫"};
+var KIND_LABEL={tv:"电视剧",movie:"电影",show:"综艺",anime:"动漫",doc:"纪录片",fanju:"番剧"};
 var ENTRY_LABEL={"guduo-tv":"综合热播",qq:"腾讯视频",iq:"爱奇艺",yk:"优酷",mgtv:"芒果TV",bili:"B站",
   "douban-tv":"豆瓣热榜","guduo-movie":"电影热榜","guduo-show":"综艺热榜"};
 function entryLabel(id){return ENTRY_LABEL[id]||(PLAT[id]?PLAT[id].name:(LISTS[id]?LISTS[id].title:id));}
@@ -1737,7 +1762,7 @@ function renderGroup(group){
   }).join("");
   var kinds=KIND_LISTS[sub],listId=sub,curTitle,kindAvail=[];
   if(kinds){
-    kindAvail=["tv","movie","show","anime"].filter(function(k){
+    kindAvail=["tv","movie","show","anime","fanju","doc"].filter(function(k){
       return kinds[k]&&LISTS[kinds[k]]&&LISTS[kinds[k]].items.length;});
     if(kindAvail.indexOf(state.kind)<0)state.kind=kindAvail[0]||"tv";
     listId=kinds[state.kind]||sub;
@@ -2307,6 +2332,60 @@ function renderTrakt(){
   viewEl.innerHTML=html;
   if(client&&user&&!traktAutoTried){traktAutoTried=true;loadTrakt();}
 }
+/* ---------- 搜索扩容：片库索引（data/search-index.json，懒加载）+ TMDB 在线搜 ---------- */
+var SEARCH_INDEX=null,searchIndexLoading=false,SEARCH_INDEX_ITEMS={};
+/* 片库搜索只留近几年（2020年及以后）：旧索引缓存混了老片也在页面端滤掉；
+   热度榜与神作专区不受影响。年份缺失时从标题/集数文案推断，判断不了的剔除。 */
+function indexYearOk(x){
+  var y=parseInt(x.y,10);
+  if(!y){var m=/((?:19|20)\d\d)/.exec((x.t||"")+" "+(x.e||""));y=m?parseInt(m[1],10):0;}
+  return y>=2020?y:0;
+}
+var tmdbHitsCache={},tmdbSearching="";
+function tmdbKey(){try{return localStorage.getItem("rb-tmdb-key")||"";}catch(e){return "";}}
+function loadSearchIndex(){
+  if(SEARCH_INDEX||searchIndexLoading)return;
+  searchIndexLoading=true;
+  fetchJSON("data/search-index.json",true).then(function(d){
+    SEARCH_INDEX=((d&&d.items)||[]).filter(function(x){return indexYearOk(x)>0;});
+    SEARCH_INDEX.forEach(function(x){
+      var it={title:x.t,origTitle:"",tmdbId:null,mediaType:x.k==="电影"?"movie":"tv",
+        kind:x.k||"",posterPath:x.p||"",backdropPath:"",rating:x.r||null,
+        doubanRating:null,popularity:null,releaseDate:x.y?x.y+"-01-01":"",
+        lastUpdateDate:"",episodeText:x.e||"",description:"",teaser:x.d||"",
+        genre:x.g||"",region:"",platform:(x.pl||[])[0]||"",_plats:x.pl||[],
+        rank:null,listTitle:"",listMaxPop:null};
+      SEARCH_INDEX_ITEMS[keyOf(it)]=it;
+    });
+    searchIndexLoading=false;
+    if(state.query.trim())renderSearch();
+  }).catch(function(){searchIndexLoading=false;SEARCH_INDEX=[];});
+}
+function loadTmdbSearch(q){
+  var key=tmdbKey();
+  if(!key||tmdbHitsCache[q]||tmdbSearching===q)return;
+  tmdbSearching=q;
+  var headers={"Accept":"application/json"},url;
+  if(key.indexOf("eyJ")===0){headers["Authorization"]="Bearer "+key;
+    url="https://api.themoviedb.org/3/search/multi?language=zh-CN&include_adult=false&query="+encodeURIComponent(q);}
+  else url="https://api.themoviedb.org/3/search/multi?language=zh-CN&include_adult=false&api_key="
+    +encodeURIComponent(key)+"&query="+encodeURIComponent(q);
+  fetch(url,{headers:headers}).then(function(r){return r.json();}).then(function(d){
+    tmdbHitsCache[q]=((d&&d.results)||[]).filter(function(x){
+      if(x.media_type!=="tv"&&x.media_type!=="movie")return false;
+      var yr=parseInt(String(x.first_air_date||x.release_date||"").slice(0,4),10);
+      return yr>=2020;}).slice(0,30).map(function(x){
+      return {title:x.name||x.title||"",origTitle:x.original_name||x.original_title||"",
+        tmdbId:x.id,mediaType:x.media_type,kind:x.media_type==="movie"?"电影":"剧集",
+        posterPath:x.poster_path||"",backdropPath:x.backdrop_path||"",
+        rating:x.vote_average||null,doubanRating:null,popularity:x.popularity||null,
+        releaseDate:x.first_air_date||x.release_date||"",lastUpdateDate:"",
+        episodeText:"",description:x.overview||"",teaser:"",genre:"",region:"",
+        platform:"",_plats:[],rank:null,listTitle:"",listMaxPop:null};});
+    tmdbSearching="";
+    if(state.query.trim()===q)renderSearch();
+  }).catch(function(){tmdbSearching="";tmdbHitsCache[q]=[];});
+}
 function renderSearch(){
   var q=state.query.trim(),ql=q.toLowerCase();
   var seenTitle={},hits=[];
@@ -2318,15 +2397,36 @@ function renderSearch(){
     if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
     hits.push(it);
   });
+  loadSearchIndex();loadTmdbSearch(q);
+  if(SEARCH_INDEX)SEARCH_INDEX.forEach(function(x){
+    if(seenTitle[x.t]){/* 已在榜单/神作命中：把片库的播出平台补到那条上 */
+      var ex=hits.filter(function(h){return h.title===x.t;})[0];
+      if(ex)(x.pl||[]).forEach(function(p){notePlatform(ex,p);});
+      return;}
+    var hay=(x.t+" "+(x.g||"")+" "+(x.k||"")+" "+(x.pl||[]).join(" ")).toLowerCase();
+    if(hay.indexOf(ql)<0)return;
+    var it=SEARCH_INDEX_ITEMS["t-"+x.t];if(!it)return;
+    if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
+    seenTitle[x.t]=1;it._group="index";hits.push(it);
+  });
+  (tmdbHitsCache[q]||[]).forEach(function(it){
+    if(seenTitle[it.title])return;
+    if(state.rating8){var r=ratingOf(it);if(r==null||r<8)return;}
+    seenTitle[it.title]=1;it._group="tmdb";hits.push(it);
+  });
   var GROUPS=[["domestic","国内热播榜","#2dd4a8"],["anime","动漫榜","#fb7299"],
-    ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区","#e8e8ec"]];
+    ["overseas","海外平台榜","#4cc3ff"],["shenzuo","神作专区","#e8e8ec"],
+    ["index","片库","#12b7f5"],["tmdb","TMDB","#01b4e4"]];
   function groupOf(it){
+    if(it._group)return it._group;
     var occ=OCC[keyOf(it)]||[];
     for(var i=0;i<GROUPS.length;i++)
       if(occ.some(function(o){return o.group===GROUPS[i][0];}))return GROUPS[i][0];
     return "domestic";
   }
   function occLine(it){
+    if(it._group==="index")return (it._plats||[]).join(" / ");
+    if(it._group==="tmdb")return "TMDB";
     var occ=(OCC[keyOf(it)]||[]).slice();
     occ.sort(function(a,b){return (a.group==="shenzuo"?1:0)-(b.group==="shenzuo"?1:0);});
     var parts=occ.slice(0,3).map(function(o){return o.listTitle+" 第"+o.rank+"名";});
@@ -2335,7 +2435,7 @@ function renderSearch(){
   }
   var html='<div class="page-top"><button class="page-back" data-back aria-label="返回上一页">‹ 返回</button><h2 class="page-title">搜索「'+esc(q)+'」</h2></div>';
   if(!hits.length){
-    html+=emptyHTML("本站榜单里没搜到","可能还没上榜或不在神作专区，去外部站查查：");
+    html+=emptyHTML(searchIndexLoading?"正在拉片库索引…":"没搜到",searchIndexLoading?"":"去外部站查查：");
   }else{
     GROUPS.forEach(function(gr){
       var items=hits.filter(function(it){return groupOf(it)===gr[0];});
@@ -2349,7 +2449,11 @@ function renderSearch(){
   }
   html+='<div class="ext-links" style="margin-top:20px">'
     +'<a class="ext-btn" target="_blank" rel="noopener" href="https://search.douban.com/movie/subject_search?search_text='+encodeURIComponent(q)+'">去豆瓣搜「'+esc(q)+'」›</a>'
-    +'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a></div>';
+    +'<a class="ext-btn" target="_blank" rel="noopener" href="https://www.themoviedb.org/search?query='+encodeURIComponent(q)+'">去 TMDB 搜 ›</a></div>'
+    +'<div style="margin-top:14px;display:flex;gap:8px">'
+    +'<input id="tmdbKeyInput" type="password" placeholder="TMDB Key（填一次存本机，在线搜全库）" value="'+esc(tmdbKey())+'" '
+    +'style="flex:1;min-width:0;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 12px;font-size:13px">'
+    +'<button data-tmdb-key-save style="height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-weight:700">保存</button></div>';
   viewEl.innerHTML=html;
 }
 function render(){
@@ -2405,7 +2509,7 @@ function openDetail(k,listId,opts){
   if(opts&&"displayRank" in opts)detailDisplayRank=opts.displayRank;
   detailKey=k;
   var fav=!!favs[k];
-  var plats=platSort(PLATFORMS_OF[k]||(it.platform?[it.platform]:[]));
+  var plats=platSort(PLATFORMS_OF[k]||it._plats||(it.platform?[it.platform]:[]));
   var rows=[];
   var origRank=it.szSection?(it.szRank||it.rank):it.rank;
   var showRank=detailDisplayRank||origRank;
@@ -2533,6 +2637,11 @@ viewEl.addEventListener("click",function(e){
     return;
   }
   if(e.target.closest("[data-retry-load]")){loadData(true);return;}
+  if(e.target.closest("[data-tmdb-key-save]")){
+    var tk=$("#tmdbKeyInput");
+    try{localStorage.setItem("rb-tmdb-key",tk?tk.value.trim():"");}catch(err){}
+    tmdbHitsCache={};renderSearch();return;
+  }
   if(e.target.closest("[data-rating8]")){
     state.rating8=!state.rating8;persistState();render();commitNav("replace",0);return;
   }
@@ -2635,7 +2744,9 @@ document.addEventListener("touchend",function(){
 });
 
 /* ---------- data loading ---------- */
-function fetchJSON(path){
+var OWN_CDN="https://cdn.jsdelivr.net/gh/zenith720/re-bo-bang@main/";
+var OWN_RAW="https://raw.githubusercontent.com/zenith720/re-bo-bang/main/";
+function fetchJSON(path,own){
   var bust="?t="+Math.floor(Date.now()/36e5);
   function tryFetch(url){
     var ctrl=("AbortController" in window)?new AbortController():null;
@@ -2649,11 +2760,14 @@ function fetchJSON(path){
       if(timer)clearTimeout(timer);throw e;
     });
   }
-  /* 两个源并行竞速，谁先回来用谁；任一源卡住都不会拖住整页 */
+  /* 多个源并行竞速，谁先回来用谁；任一源卡住都不会拖住整页 */
+  var urls=own?[path+bust,OWN_CDN+path+bust,OWN_RAW+path]
+              :[CDN+path+bust,RAW+path];
   if(window.Promise&&Promise.any){
-    return Promise.any([tryFetch(CDN+path+bust),tryFetch(RAW+path)]);
+    return Promise.any(urls.map(tryFetch));
   }
-  return tryFetch(CDN+path+bust).catch(function(){return tryFetch(RAW+path);});
+  return urls.reduce(function(p,u){return p.catch(function(){return tryFetch(u);});},
+    Promise.reject(new Error("init")));
 }
 /* 离线缓存：上次成功拉到的榜单存本机，断网/打开瞬间先显示缓存再刷新 */
 function readCache(){
@@ -2679,14 +2793,14 @@ function loadData(isRefresh){
     }else skeleton();
   }
   var keys=Object.keys(FILES);
-  Promise.allSettled(keys.map(function(k){return fetchJSON(FILES[k].path);})).then(function(results){
+  Promise.allSettled(keys.map(function(k){return fetchJSON(FILES[k].path,FILES[k].own);})).then(function(results){
     var d={};failed=[];
     var cache=readCache(),usedCache=false;
     results.forEach(function(r,i){
       if(r.status==="fulfilled"){d[keys[i]]=r.value;writeCache(keys[i],r.value);}
       else if(cache.data[keys[i]]){d[keys[i]]=cache.data[keys[i]];usedCache=true;
-        if(keys[i]!=="flixIndex")failed.push(FILES[keys[i]].label+"（已用缓存）");}
-      else if(keys[i]!=="flixIndex")failed.push(FILES[keys[i]].label);
+        if(keys[i]!=="flixIndex"&&keys[i]!=="own")failed.push(FILES[keys[i]].label+"（已用缓存）");}
+      else if(keys[i]!=="flixIndex"&&keys[i]!=="own")failed.push(FILES[keys[i]].label);
     });
     buildData(d);loaded=true;loading=false;btn.classList.remove("spinning");
     var okCount=Object.keys(d).filter(function(k){return k!=="flixIndex";}).length;

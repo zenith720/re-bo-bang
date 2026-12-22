@@ -1121,6 +1121,31 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
 .pick-item.on{background:#fafafa;border-color:#fafafa;color:#000;font-weight:800;
   box-shadow:0 4px 14px rgba(255,255,255,.18)}
 .pick-item .tick{font-size:13px;font-weight:900}
+
+/* ===== 逐榜横滑顺畅统一（轻快跟手）=====
+   全部榜单共用 strip10（综合/腾讯/爱奇艺/优酷/芒果/B站/豆瓣/Netflix/HBO/Disney+/
+   国创/日番/电影/综艺/神作总览条），海外/国内/动漫完整榜用 chips+podium/grid，
+   新上线/即将开播用 mini-list 纵向行。统一参数：
+   touch-action:pan-x pan-y 方向由浏览器判定（横滑归条、纵滑归页面，切换不粘）；
+   无 scroll-snap 卡点，惯性滑到哪停哪；overscroll-x contain 到头不串页面；
+   overflow-y:hidden 关掉横滑条自身的纵向滚动捕获（此前 visible 计算为 auto，
+   斜滑时方向容易被条子黏住）；滚动条隐藏。 */
+.home-groups,.chips,.strip5,.strip10,.hero-track{overflow-y:hidden;scrollbar-width:none}
+.home-groups::-webkit-scrollbar,.chips::-webkit-scrollbar,.strip5::-webkit-scrollbar,
+.strip10::-webkit-scrollbar,.hero-track::-webkit-scrollbar{display:none}
+.hero-card{scroll-snap-align:none}
+.hero-card .hero-bg,.mini-thumb img{-webkit-user-drag:none;user-select:none}
+/* 横滑重绘减负：海报只留内描边（大投影每帧重绘是横滑掉帧主因之一），
+   排名徽章投影收小，图片淡入缩短，快滑时少动画堆积 */
+.strip5 .poster,.strip10 .poster{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.strip5 .rank,.strip10 .rank{box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.strip5 .poster img,.strip10 .poster img{animation-duration:.15s}
+/* 触摸滑动时胶囊/切换不缩放（此前只有卡片关了，滑分组条时胶囊缩着感觉粘手） */
+@media(hover:none){.chip:active,.kind-toggle button:active,.toggle button:active{transform:none}}
+/* 新上线/即将开播纵向长列表：行跳过屏外渲染（行高固定56px占位准），
+   面板毛玻璃去掉（长列表滚动时整块 blur 重绘贵），底色已有渐变补偿 */
+.mini-row{content-visibility:auto;contain-intrinsic-size:auto 56px}
+.mini-box{backdrop-filter:none;-webkit-backdrop-filter:none}
 </style>
 </head>
 <body>

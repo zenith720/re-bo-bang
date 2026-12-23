@@ -1824,6 +1824,7 @@ function ratingChipHTML(items){
 }
 /* Trakt 已看集合：TMDB 编号 + 中文名，榜单卡片打勾用 */
 var _watchedSet=null,_watchedSetKey="";
+function normTitle(t){return String(t||"").toLowerCase().replace(/[\s·・:：\-—_《》「」『』()（）\[\]]/g,"");}
 function watchedSet(){
   var data=traktData;
   if(!data){var c=traktCacheRead();if(c)data=c.data;}
@@ -1834,9 +1835,7 @@ function watchedSet(){
     Object.keys(data.entities).forEach(function(k){
       var e=data.entities[k];
       if(e.tmdbId)tmdb[e.tmdbId]=1;
-      if(e.zh)titles[e.zh]=1;
-      if(e.title)titles[e.title]=1;
-      if(e.originalTitle)titles[e.originalTitle]=1;
+      [e.zh,e.title,e.originalTitle].forEach(function(t){if(t)titles[normTitle(t)]=1;});
     });
   }
   _watchedSet={tmdb:tmdb,titles:titles,has:!!(data&&data.entities)};
@@ -1845,7 +1844,7 @@ function watchedSet(){
 }
 function isWatched(it){
   var ws=watchedSet();
-  return !!((it.tmdbId&&ws.tmdb[it.tmdbId])||ws.titles[it.title]);
+  return !!((it.tmdbId&&ws.tmdb[it.tmdbId])||ws.titles[normTitle(it.title)]||(it.origTitle&&ws.titles[normTitle(it.origTitle)]));
 }
 function favHasUpdate(){
   return Object.keys(favs).some(function(k){
@@ -2428,7 +2427,7 @@ function renderShenzuo(){
    用户名与 client_id 只保存在本机浏览器（齿轮设置里填一次），不写进页面源码；
    剧名电影名优先本站 TMDB 匹配的中文名，其次 Trakt 中文译名（简体优先），
    都没有才显示原名并标注「暂无中文名」；每条带海报。 */
-var traktData=null,traktLoading=false,traktError="",traktAutoTried=false,traktSettingsOpen=false;
+var traktData=null,traktLoading=false,traktError="",traktAutoTried=false,traktSettingsOpen=false,traktStatus="",traktQueued=false;
 var traktExpanded={};
 function traktUser(){try{return localStorage.getItem("rb-trakt-user")||"";}catch(e){return "";}}
 function traktClient(){try{return localStorage.getItem("rb-trakt-client")||"";}catch(e){return "";}}
@@ -2441,7 +2440,8 @@ function traktFetch(path,client,timeoutMs){
   function attempt(){
     var ctrl=("AbortController" in window)?new AbortController():null;
     var timer=ctrl?setTimeout(function(){ctrl.abort();},timeoutMs||9000):null;
-    return fetch("https://api.trakt.tv"+path,{headers:{
+    var sep=path.indexOf("?")>=0?"&":"?";
+    return fetch("https://api.trakt.tv"+path+sep+"_="+Date.now(),{cache:"no-store",headers:{
       "Content-Type":"application/json","trakt-api-version":"2","trakt-api-key":client
     },signal:ctrl?ctrl.signal:undefined}).then(function(r){
       if(timer)clearTimeout(timer);
@@ -2507,10 +2507,11 @@ function epCnLabel(season,number){
   if(number==null)return "";
   return (season&&season>1)?("第"+season+"季第"+number+"集"):("第"+number+"集");
 }
-function loadTrakt(){
+function loadTrakt(force){
   var user=traktUser(),client=traktClient();
-  if(!client||!user||traktLoading)return;
-  traktLoading=true;traktError="";
+  if(!client||!user){traktStatus="还没绑定 Trakt：点齿轮填用户名和 client_id。";return;}
+  if(traktLoading){if(force)traktQueued=true;return;}
+  traktLoading=true;traktError="";traktStatus="正在向 Trakt 拉最新记录…";
   if(state.view==="trakt"&&!state.query.trim())renderTrakt();
   var u=encodeURIComponent(user);
   Promise.allSettled([
@@ -2523,15 +2524,20 @@ function loadTrakt(){
     var historyRaw=res[1].status==="fulfilled"?(res[1].value||[]):null;
     var watchedRaw=res[2].status==="fulfilled"?(res[2].value||[]):null;
     var moviesRaw=res[3].status==="fulfilled"?(res[3].value||[]):null;
-    if(!stats&&!historyRaw&&!watchedRaw){
-      var err=(res[0].reason||res[1].reason||res[2].reason||{});
+    var failedCore=res.filter(function(r){return r.status!=="fulfilled";});
+    if(failedCore.length){
+      var err=(failedCore[0].reason||{});
       traktLoading=false;
-      traktError=err.status===404
-        ?"没找到这个账号，或主页不是公开的。点右上角齿轮检查账号，并把 Trakt 主页设为公开，再回来刷新。"
-        :(err.status===401||err.status===403)
-        ?"绑定失效了。点右上角齿轮，检查后重新保存。"
-        :"拉取失败，检查网络后点「刷新」再试。";
+      var why=err.status===404?"没找到这个账号，或主页不是公开的"
+        :(err.status===401||err.status===403)?"client_id 失效或填错了"
+        :err.status===429?"Trakt 限流了，等一分钟再刷新"
+        :err.name==="AbortError"?"请求超时（网络慢或被拦）"
+        :err.status?("Trakt 返回 HTTP "+err.status):"网络连不上 Trakt";
+      traktError="刷新失败："+why+"。"+(traktData?"下面显示的是上次成功拉到的数据。":"");
+      traktStatus=traktError;
+      toast(traktError);
       if(state.view==="trakt"&&!state.query.trim())renderTrakt();
+      if(traktQueued){traktQueued=false;loadTrakt(true);}
       return;
     }
     var entities={};
@@ -2604,7 +2610,11 @@ function loadTrakt(){
       _watchedSet=null;_watchedSetKey="";
       traktData={stats:stats,entities:entities,history:history,watched:watched,
         movies:movies,calendar:calendar,fetchedAt:Date.now()};
-      if(done)traktLoading=false;
+      if(done){traktLoading=false;
+        var now=new Date();
+        traktStatus="已更新到最新 · "+String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0")+":"+String(now.getSeconds()).padStart(2,"0");
+        if(traktQueued){traktQueued=false;setTimeout(function(){loadTrakt(true);},0);}
+      }
       try{localStorage.setItem("rb-trakt-cache-v2",
         JSON.stringify({t:Date.now(),user:user,data:traktData}));}catch(e){}
       if(!state.query.trim()){
@@ -2613,6 +2623,7 @@ function loadTrakt(){
         if(Math.abs(window.scrollY-sy)>2)window.scrollTo({top:sy});
       }
     }
+    traktStatus="已拉到最新记录，正在补中文名和日历…";
     publish(false);
     /* 追剧日历：连载中的剧拉下一集（与译名并行，不挡首屏） */
     var calTargets=watched.filter(function(w){
@@ -2740,7 +2751,8 @@ function renderTrakt(){
     +'<h2 class="page-title">我的 Trakt</h2><span class="spacer"></span>'
     +'<button class="trakt-refresh" data-trakt-refresh'+(traktLoading?" disabled":"")+'>'
     +(traktLoading?"拉取中…":"↻ 刷新")+'</button>'
-    +'<button class="trakt-gear'+(traktSettingsOpen?" on":"")+'" data-trakt-settings aria-label="Trakt 设置" title="设置">'+gearSvg+'</button></div>';
+    +'<button class="trakt-gear'+(traktSettingsOpen?" on":"")+'" data-trakt-settings aria-label="Trakt 设置" title="设置">'+gearSvg+'</button></div>'
+    +(traktStatus?'<div class="trakt-updated">'+esc(traktStatus)+'</div>':"");
   if(traktSettingsOpen){
     html+='<div class="trakt-form"><div class="row2">'
       +'<div><label for="traktUser">Trakt 用户名</label>'
@@ -2890,7 +2902,8 @@ function renderTrakt(){
   }else html+='<div class="trakt-state">暂无记录，去 Hills/SenPlayer 看一集同步后回来刷新。</div>';
   html+='</section>';
   setViewHTML(html);
-  if(client&&user&&!traktAutoTried){traktAutoTried=true;loadTrakt();}
+  if(client&&user&&!traktAutoTried){traktAutoTried=true;
+    if(!d.fetchedAt||Date.now()-d.fetchedAt>30000)loadTrakt(true);}
 }
 /* ---------- 搜索扩容：片库索引（data/search-index.json，懒加载）+ TMDB 在线搜 ---------- */
 var SEARCH_INDEX=null,searchIndexLoading=false,SEARCH_INDEX_ITEMS={};
@@ -3662,7 +3675,7 @@ viewEl.addEventListener("click",function(e){
   }
   if(e.target.closest("[data-trakt-refresh]")){
     if(!traktUser()||!traktClient()){traktSettingsOpen=true;renderTrakt();return;}
-    traktAutoTried=true;loadTrakt();return;
+    traktAutoTried=true;loadTrakt(true);return;
   }
   if(e.target.closest("[data-trakt-load]")){
     var tu=$("#traktUser"),tc=$("#traktClient");
@@ -3780,7 +3793,7 @@ document.addEventListener("touchmove",function(e){
   else{ptr.classList.remove("show");ptrReady=false;}
 },{passive:true});
 function ptrEnd(){
-  if(ptrReady)loadData(true);
+  if(ptrReady){loadData(true);if(traktUser()&&traktClient())loadTrakt(true);}
   ptrReset(false);
   setTimeout(function(){ptr.classList.remove("show");},350);
   if(_barDragged){_suppressClickUntil=Date.now()+450;_barMomentumUntil=Date.now()+900;}
@@ -3887,9 +3900,9 @@ function loadData(isRefresh){
     if(isRefresh)toast(failed.length?"已刷新，部分榜单未拉到":"已是最新榜单");
   });
 }
-$("#refreshBtn").addEventListener("click",function(){loadData(true);});
+$("#refreshBtn").addEventListener("click",function(){loadData(true);if(traktUser()&&traktClient())loadTrakt(true);});
 window.addEventListener("offline",function(){toast("断网了，显示上次缓存");});
-window.addEventListener("online",function(){toast("网络恢复，正在刷新");loadData(true);});
+window.addEventListener("online",function(){toast("网络恢复，正在刷新");loadData(true);if(traktUser()&&traktClient())loadTrakt(true);});
 initHistory();
 render();
 loadData(false);

@@ -2940,7 +2940,7 @@ function loadTmdbSearch(q){
     tmdbHitsCache[q]=((d&&d.results)||[]).filter(function(x){
       if(x.media_type!=="tv"&&x.media_type!=="movie")return false;
       return searchHitOk(q,x.name||x.title||"",x.original_name||x.original_title||"",
-        x.first_air_date||x.release_date||"");}).slice(0,30).map(function(x){
+        x.first_air_date||x.release_date||"");}).slice(0,15).map(function(x){
       return {title:x.name||x.title||"",origTitle:x.original_name||x.original_title||"",
         tmdbId:x.id,mediaType:x.media_type,kind:x.media_type==="movie"?"电影":"剧集",
         posterPath:x.poster_path||"",backdropPath:x.backdrop_path||"",
@@ -2986,10 +2986,29 @@ var EXT_LOADERS={
       +encodeURIComponent(q)).then(function(r){
       if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
       var docs=(d&&d.data&&d.data.docinfos)||[];
-      return docs.map(function(x){return x.albumDocInfo;}).filter(function(a){
-        return a&&a.videoDocType===1&&a.albumTitle
-          &&searchHitOk(q,a.albumTitle,"",String(a.releaseDate||"").slice(0,4));
-      }).slice(0,20).map(function(a){
+      /* 爱奇艺搜索混入大量 AI 短剧/漫剧/有声剧：只收正片频道，
+         短剧/漫剧频道与标题带 AI 标记的默认过滤（用户明确搜短剧/漫剧/AI 时放行） */
+      var wantLow=/短剧|漫剧|ai/i.test(q);
+      var okCh={"电影":1,"电视剧":1,"综艺":1,"动漫":1,"动画":1,"纪录片":1,"少儿":1};
+      if(wantLow){okCh["短剧"]=1;okCh["漫剧"]=1;}
+      var lowRe=/ai\s*(真人|漫|短剧|剧|生成)|漫剧|动态漫画|有声剧|微短剧/i;
+      var list=docs.map(function(x){return x.albumDocInfo;}).filter(function(a){
+        if(!a||a.videoDocType!==1||!a.albumTitle)return false;
+        var ch=String(a.channel||"").split(",")[0];
+        if(!okCh[ch])return false;
+        if(!wantLow&&lowRe.test(a.albumTitle+" "+(a.tag||"")+" "+(a.albumSubTitle||"")))return false;
+        return searchHitOk(q,a.albumTitle,"",String(a.releaseDate||"").slice(0,4));
+      });
+      /* 相关性排序：精确匹配优先，其次爱奇艺评分；无评分无标签的动漫（多为 AI 漫剧）限 3 条防刷屏 */
+      list.forEach(function(a,i){a._ord=i;a._sc=searchScore(q,a.albumTitle,"");});
+      list.sort(function(x,y){return (y._sc-x._sc)||((y.score||0)-(x.score||0))||(x._ord-y._ord);});
+      var bareAnime=0;
+      list=list.filter(function(a){
+        var ch=String(a.channel||"").split(",")[0];
+        if((ch==="动漫"||ch==="动画")&&!a.score&&!a.tag&&a._sc<88)return ++bareAnime<=3;
+        return true;
+      });
+      return list.slice(0,10).map(function(a){
         var ch=String(a.channel||"").split(",")[0];
         var kind=ch==="电影"?"电影":ch==="综艺"?"综艺":(ch==="动漫"||ch==="动画")?"动漫":"剧集";
         var rd=String(a.releaseDate||"");
@@ -3018,14 +3037,14 @@ var EXT_LOADERS={
           releaseDate:year?year+"-01-01":"",posterPath:img?(img.getAttribute("src")||"").replace(/^http:/,"https:"):"",
           description:descEl?descEl.textContent.replace(/\s+/g," ").trim():""}));
       });
-      return out.slice(0,20);});
+      return out.slice(0,12);});
   },
   bgm:function(q){
     return fetchTimeout("https://api.bgm.tv/search/subject/"+encodeURIComponent(q)
       +"?type=2&responseGroup=large&max_results=20").then(function(r){
       if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
       return ((d&&d.list)||[]).filter(function(x){
-        return searchHitOk(q,x.name_cn||x.name,x.name,x.air_date);}).slice(0,20).map(function(x){
+        return searchHitOk(q,x.name_cn||x.name,x.name,x.air_date);}).slice(0,12).map(function(x){
         return extItem({title:x.name_cn||x.name,origTitle:x.name_cn?x.name:"",
           mediaType:"tv",kind:"动漫",releaseDate:x.air_date||"",
           posterPath:((x.images&&(x.images.large||x.images.common))||"").replace(/^http:/,"https:"),
@@ -3036,7 +3055,7 @@ var EXT_LOADERS={
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
       return (d||[]).map(function(x){return x.show;}).filter(function(x){
-        return x&&searchHitOk(q,x.name,"",x.premiered);}).slice(0,20).map(function(x){
+        return x&&searchHitOk(q,x.name,"",x.premiered);}).slice(0,12).map(function(x){
         return extItem({title:x.name,mediaType:"tv",kind:"剧集",
           releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.original||x.image.medium))||"",
           rating:(x.rating&&x.rating.average)||null,
@@ -3052,7 +3071,7 @@ var EXT_LOADERS={
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
       return (d||[]).filter(function(x){
-        var e=x.movie||x.show;return e&&searchHitOk(q,e.title,"",e.year);}).slice(0,20).map(function(x){
+        var e=x.movie||x.show;return e&&searchHitOk(q,e.title,"",e.year);}).slice(0,12).map(function(x){
         var e=x.movie||x.show,isMovie=x.type==="movie";
         return extItem({title:e.title,mediaType:isMovie?"movie":"tv",
           kind:isMovie?"电影":"剧集",releaseDate:e.year?e.year+"-01-01":"",
@@ -3068,7 +3087,7 @@ var EXT_LOADERS={
       if(d&&d.Response==="False"&&/invalid api key/i.test(d.Error||""))
         throw new Error("http401");
       return ((d&&d.Search)||[]).filter(function(x){
-        return searchHitOk(q,x.Title,"",x.Year)&&(x.Type==="movie"||x.Type==="series");}).slice(0,20).map(function(x){
+        return searchHitOk(q,x.Title,"",x.Year)&&(x.Type==="movie"||x.Type==="series");}).slice(0,12).map(function(x){
         var y=String(x.Year).slice(0,4);
         return extItem({title:x.Title,mediaType:x.Type==="movie"?"movie":"tv",
           kind:x.Type==="movie"?"电影":"剧集",releaseDate:y+"-01-01",

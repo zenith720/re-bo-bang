@@ -2879,6 +2879,52 @@ function loadSearchIndex(){
   if(state.query.trim())renderSearch();
   }).catch(function(){searchIndexLoading=false;SEARCH_INDEX=[];});
 }
+
+/* 搜索相关性：外部源常返回模糊无关结果（如搜「疯狂石头」Bangumi 给无关动漫），
+   按标题/原名与关键词的接近程度打分过滤；老片只放行精确/近精确匹配，
+   这样搜老片能找到，但宽泛搜索不会被老片淹没（本地片库仍只收 2020+）。 */
+function normSearchText(t){
+  return String(t||"").toLowerCase()
+    .replace(/[\s·:：\-—_《》「」『』()（）【】\[\]'’‘“”".,，。!！?？\/\\|]/g,"");
+}
+function searchScore(q,title,origTitle){
+  var nq=normSearchText(q);if(!nq)return 0;
+  var best=0;
+  [title,origTitle].forEach(function(t){
+    var nt=normSearchText(t);if(!nt)return;
+    var sc=0;
+    if(nt===nq)sc=100;
+    else if(nt.indexOf(nq)>=0)sc=90-Math.min(8,nt.length-nq.length);
+    else if(nq.indexOf(nt)>=0&&nt.length>=2)sc=78;
+    else{
+      var sq=nq.replace(/[的之了]/g,""),st=nt.replace(/[的之了]/g,"");
+      if(st&&st===sq)sc=97;
+      else if(sq&&st.indexOf(sq)>=0)sc=88-Math.min(8,st.length-sq.length);
+      else if(st&&sq.indexOf(st)>=0&&st.length>=2)sc=76;
+      else{
+        var used={},common=0;
+        for(var i=0;i<sq.length;i++){
+          var ch=sq[i];
+          if(st.indexOf(ch)>=0&&!used[ch]){used[ch]=1;common++;}
+        }
+        var uniq=0,seenCh={};for(var j=0;j<sq.length;j++)if(!seenCh[sq[j]]){seenCh[sq[j]]=1;uniq++;}
+        var ratio=sq.length?common/Math.max(1,uniq):0;
+        if(ratio>=0.99)sc=72;
+        else if(ratio>=0.75)sc=62;
+        else if(ratio>=0.6)sc=52;
+      }
+    }
+    if(sc>best)best=sc;
+  });
+  return best;
+}
+function searchHitOk(q,title,origTitle,date){
+  var sc=searchScore(q,title,origTitle);
+  if(sc<55)return false;
+  var y=parseInt(String(date||"").slice(0,4),10);
+  if(y>=2020)return true;
+  return sc>=80;
+}
 function loadTmdbSearch(q){
   var key=tmdbKey();
   if(!key||tmdbHitsCache[q]||tmdbSearching===q||tmdbSearchErr[q])return;
@@ -2893,8 +2939,8 @@ function loadTmdbSearch(q){
     return r.json();}).then(function(d){
     tmdbHitsCache[q]=((d&&d.results)||[]).filter(function(x){
       if(x.media_type!=="tv"&&x.media_type!=="movie")return false;
-      var yr=parseInt(String(x.first_air_date||x.release_date||"").slice(0,4),10);
-      return yr>=2020;}).slice(0,30).map(function(x){
+      return searchHitOk(q,x.name||x.title||"",x.original_name||x.original_title||"",
+        x.first_air_date||x.release_date||"");}).slice(0,30).map(function(x){
       return {title:x.name||x.title||"",origTitle:x.original_name||x.original_title||"",
         tmdbId:x.id,mediaType:x.media_type,kind:x.media_type==="movie"?"电影":"剧集",
         posterPath:x.poster_path||"",backdropPath:x.backdrop_path||"",
@@ -2941,7 +2987,8 @@ var EXT_LOADERS={
       if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
       var docs=(d&&d.data&&d.data.docinfos)||[];
       return docs.map(function(x){return x.albumDocInfo;}).filter(function(a){
-        return a&&a.videoDocType===1&&a.albumTitle&&yearOk(String(a.releaseDate||"").slice(0,4)+"-01-01");
+        return a&&a.videoDocType===1&&a.albumTitle
+          &&searchHitOk(q,a.albumTitle,"",String(a.releaseDate||"").slice(0,4));
       }).slice(0,20).map(function(a){
         var ch=String(a.channel||"").split(",")[0];
         var kind=ch==="电影"?"电影":ch==="综艺"?"综艺":(ch==="动漫"||ch==="动画")?"动漫":"剧集";
@@ -2964,11 +3011,11 @@ var EXT_LOADERS={
         var til=el.querySelector(".result-til");
         var ym=til?/(20\d\d)/.exec(til.textContent):null;
         var year=ym?parseInt(ym[1],10):0;
-        if(!title||year<2020)return;
+        if(!title||!searchHitOk(q,title,"",year?year+"-01-01":""))return;
         var descEl=el.querySelector(".text-2");
         out.push(extItem({title:title,mediaType:el.className.indexOf("search-movie")>=0?"movie":"tv",
           kind:el.className.indexOf("search-movie")>=0?"电影":"剧集",
-          releaseDate:year+"-01-01",posterPath:img?(img.getAttribute("src")||"").replace(/^http:/,"https:"):"",
+          releaseDate:year?year+"-01-01":"",posterPath:img?(img.getAttribute("src")||"").replace(/^http:/,"https:"):"",
           description:descEl?descEl.textContent.replace(/\s+/g," ").trim():""}));
       });
       return out.slice(0,20);});
@@ -2977,7 +3024,8 @@ var EXT_LOADERS={
     return fetchTimeout("https://api.bgm.tv/search/subject/"+encodeURIComponent(q)
       +"?type=2&responseGroup=large&max_results=20").then(function(r){
       if(!r.ok)throw new Error("http"+r.status);return r.json();}).then(function(d){
-      return ((d&&d.list)||[]).filter(function(x){return yearOk(x.air_date);}).slice(0,20).map(function(x){
+      return ((d&&d.list)||[]).filter(function(x){
+        return searchHitOk(q,x.name_cn||x.name,x.name,x.air_date);}).slice(0,20).map(function(x){
         return extItem({title:x.name_cn||x.name,origTitle:x.name_cn?x.name:"",
           mediaType:"tv",kind:"动漫",releaseDate:x.air_date||"",
           posterPath:((x.images&&(x.images.large||x.images.common))||"").replace(/^http:/,"https:"),
@@ -2988,7 +3036,7 @@ var EXT_LOADERS={
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
       return (d||[]).map(function(x){return x.show;}).filter(function(x){
-        return x&&yearOk(x.premiered);}).slice(0,20).map(function(x){
+        return x&&searchHitOk(q,x.name,"",x.premiered);}).slice(0,20).map(function(x){
         return extItem({title:x.name,mediaType:"tv",kind:"剧集",
           releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.original||x.image.medium))||"",
           rating:(x.rating&&x.rating.average)||null,
@@ -3004,7 +3052,7 @@ var EXT_LOADERS={
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
       return (d||[]).filter(function(x){
-        var e=x.movie||x.show;return e&&e.year>=2020;}).slice(0,20).map(function(x){
+        var e=x.movie||x.show;return e&&searchHitOk(q,e.title,"",e.year);}).slice(0,20).map(function(x){
         var e=x.movie||x.show,isMovie=x.type==="movie";
         return extItem({title:e.title,mediaType:isMovie?"movie":"tv",
           kind:isMovie?"电影":"剧集",releaseDate:e.year?e.year+"-01-01":"",
@@ -3020,7 +3068,7 @@ var EXT_LOADERS={
       if(d&&d.Response==="False"&&/invalid api key/i.test(d.Error||""))
         throw new Error("http401");
       return ((d&&d.Search)||[]).filter(function(x){
-        return yearOk(x.Year)&&(x.Type==="movie"||x.Type==="series");}).slice(0,20).map(function(x){
+        return searchHitOk(q,x.Title,"",x.Year)&&(x.Type==="movie"||x.Type==="series");}).slice(0,20).map(function(x){
         var y=String(x.Year).slice(0,4);
         return extItem({title:x.Title,mediaType:x.Type==="movie"?"movie":"tv",
           kind:x.Type==="movie"?"电影":"剧集",releaseDate:y+"-01-01",
@@ -3073,6 +3121,7 @@ function renderSearch(){
   function normTitle(t){return String(t||"").toLowerCase().replace(/[\s·:：\-—_《》「」『』()（）]/g,"");}
   function itemYear(it){var m=/^(\d{4})/.exec(String(it.releaseDate||""));return m?m[1]:"";}
   function addExternal(it,group,label){
+    if(!searchHitOk(q,it.title,it.origTitle,it.releaseDate))return;
     var nt=normTitle(it.title),yr=itemYear(it),dup=null;
     for(var i=0;i<hits.length;i++){
       var h=hits[i];
@@ -3101,6 +3150,8 @@ function renderSearch(){
   ["tvmaze","trakt","omdb"].forEach(function(src){
     (extCache[src][q]||[]).forEach(function(it){addExternal(it,src,EXT_LABEL[src]);});
   });
+  hits.forEach(function(it,i){it._ord=i;it._score=searchScore(q,it.title,it.origTitle);});
+  hits.sort(function(a,b){return (b._score-a._score)||(a._ord-b._ord);});
   function srcLine(it){
     var labels=[];
     function push(x){if(x&&labels.indexOf(x)<0)labels.push(x);}

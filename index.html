@@ -1758,7 +1758,8 @@ function buildData(d){
    封顶 200，名次连续。综艺/纪录片不进题材榜。 */
 var GENRE_DEFS=[
   {slug:"genre-comedy",name:"喜剧",words:["喜剧","搞笑"]},
-  {slug:"genre-horror",name:"恐怖",words:["恐怖","惊悚","灵异"]},
+  /* 恐怖只认恐怖/灵异：惊悚是另一回事，混进来会把惊悚片顶进恐怖榜 */
+  {slug:"genre-horror",name:"恐怖",words:["恐怖","灵异"]},
   {slug:"genre-romance",name:"爱情",words:["爱情","恋爱","言情"]},
   {slug:"genre-action",name:"动作",words:["动作","动作冒险"]},
   {slug:"genre-scifi",name:"科幻",words:["科幻"]},
@@ -1773,71 +1774,136 @@ var GENRE_DEFS=[
 function genreTokens(g){
   return String(g||"").split(/[\/,，、·\s]+/).filter(Boolean);
 }
+/* 题材证据来源分组：同一平台多个榜只算一个来源，避免自己佐证自己。
+   B站 styles/优酷/芒果是平台多标签原标注，Bangumi 供数已在采集端
+   用标签计数校验过，这几类可单独作数；腾讯 main_genre 是单标签
+   营销分类（短剧常误标，如女频民俗短剧标「恐怖」），爱奇艺题材是
+   跨平台互补来的、搜索索引是派生的，都不能单独作恐怖证据；
+   国创是派生榜，不计证据。 */
+function genreSourceGroup(id){
+  if(id.indexOf("genre-src-bangumi")===0)return "bangumi";
+  if(id.indexOf("genre-src-")===0)return "bili";
+  var head=id.split("-")[0];
+  if(head==="guochuang")return "";
+  if(["netflix","hbo","disney","prime","apple","paramount"].indexOf(head)>=0)
+    return "flix";
+  return head;
+}
+var GENRE_STRONG_GROUPS={bili:1,yk:1,mgtv:1,bangumi:1};
 function buildGenreLists(){
   var pool={};
-  function consider(it,score){
+  function consider(it,score,group){
     if(!it||!it.title)return;
     if(it.kind==="综艺"||it.kind==="纪录片")return;
+    /* 速看版/高光版是电视剧剪辑合集，不是电影，不进题材榜 */
+    if(/速看版|高光版/.test(it.title))return;
     /* 电影侧只收电影；电视剧侧收真人剧集+动漫，动漫热度分打折排在
-       真人剧后面补位（恐怖/动作等真人剧太少，靠动漫补满；喜剧真人剧
-       够多时榜首仍是真人剧，不被搞笑动漫霸满） */
+       真人剧后面补位。真人版与动漫版同名（如时光代理人）分开建池，
+       题材不互串；同名最终在榜内只留分高的一条。 */
     var side=it.kind==="电影"?"movie":"tv";
-    var key=side+"|"+it.title;
+    var isAnime=["动漫","番剧","国创"].indexOf(it.kind)>=0;
+    var key=side+"|"+(isAnime?"anime":"live")+"|"+it.title;
     var e=pool[key];
-    if(!e){e=pool[key]={item:Object.assign({},it),score:0,side:side};}
+    if(!e){e=pool[key]={item:Object.assign({},it),score:0,side:side,ev:{}};}
     /* 近年热播优先：累计播放序会把西游记/三国演义这类老经典顶到榜首，
        按年份给热度分打折，老片仍在榜内但不霸榜首 */
     var yr=parseInt(it.year||String(it.releaseDate||"").slice(0,4),10);
     var yw=!yr?0.6:(yr>=2024?1:(yr>=2020?0.75:(yr>=2010?0.35:0.1)));
     e.occ=(e.occ||0)+1;
     /* 同一部在很多榜重复出现时边际递减，避免多风格供数榜把同一部顶到榜首 */
-    e.score+=score*yw*(it.kind==="动漫"?0.35:1)/(1+0.6*(e.occ-1));
+    e.score+=score*yw*(isAnime?0.35:1)/(1+0.6*(e.occ-1));
     var cur=e.item;
-    ["posterPath","backdropPath","episodeText","description","teaser","genre","region","releaseDate","lastUpdateDate","year","platform"].forEach(function(f){
+    ["posterPath","backdropPath","episodeText","description","teaser","region","releaseDate","lastUpdateDate","year","platform"].forEach(function(f){
       if(!cur[f]&&it[f])cur[f]=it[f];});
-    if(it.genre&&cur.genre&&cur.genre.indexOf(it.genre)<0&&cur.genre.length<40)
-      cur.genre=cur.genre+" / "+it.genre;
+    /* 题材只保留一份权威标注，不跨来源拼接（拼出来会重复又串题材） */
+    if(it.genre&&(!cur.genre||(GENRE_STRONG_GROUPS[group]&&!e.genreStrong))){
+      cur.genre=it.genre;e.genreStrong=!!GENRE_STRONG_GROUPS[group];}
     if(!cur.rating&&it.rating)cur.rating=it.rating;
     if(!cur.doubanRating&&it.doubanRating)cur.doubanRating=it.doubanRating;
     if(it.popularity)e.score+=Math.min(it.popularity,200)/1000;
+    /* 记录题材证据：哪个来源、在题材词表第几位标了这个题材。
+       排在第四位以后的次要标签不作证据（恐怖更严，只认前三位）。 */
+    if(group&&it.genre){
+      var toks=genreTokens(it.genre);
+      GENRE_DEFS.forEach(function(g){
+        var pos=-1;
+        for(var i=0;i<toks.length;i++){
+          if(g.words.some(function(w){return toks[i].indexOf(w)>=0;})){pos=i;break;}
+        }
+        if(pos<0||pos>(g.slug==="genre-horror"?2:3))return;
+        var ev=e.ev[g.slug]=e.ev[g.slug]||{groups:{},pos:99};
+        ev.groups[group]=1;
+        if(pos<ev.pos)ev.pos=pos;
+      });
+    }
   }
   Object.keys(LISTS).forEach(function(id){
     if(id.indexOf("genre-")===0&&id.indexOf("genre-src-")!==0)return;
     var donor=id.indexOf("genre-src-")===0;
+    var group=genreSourceGroup(id);
     (LISTS[id].items||[]).forEach(function(it){
       var rank=it.rank||100;
-      consider(it,(donor?0.25:1)*Math.max(0,(201-rank))/200);
+      consider(it,(donor?0.25:1)*Math.max(0,(201-rank))/200,group);
     });
   });
   if(typeof SEARCH_INDEX_ITEMS!=="undefined"){
     Object.keys(SEARCH_INDEX_ITEMS).forEach(function(k){
       var it=SEARCH_INDEX_ITEMS[k];
-      consider(it,0.02+((it.rating||0)/1000));
+      consider(it,0.02+((it.rating||0)/1000),"index");
     });
   }
+  function admitted(e,g){
+    var ev=e.ev[g.slug];
+    if(!ev)return false;
+    var groups=Object.keys(ev.groups).filter(function(x){return x!=="index";});
+    if(g.slug==="genre-horror"){
+      /* 恐怖宁缺毋滥：多源一致，或权威多标签源（B站 styles/优酷/
+         芒果/Bangumi 强标签）确认，才进榜。腾讯单标签、爱奇艺互补
+         题材单独出现不算——榜首曾是被腾讯标成恐怖的女频短剧。
+         骨朵/豆瓣榜会补位复制平台条目（题材跟着复制），不算独立
+         来源；爱奇艺题材是互补来的，同样不算。 */
+      var indep=groups.filter(function(x){
+        return ["qq","yk","mgtv","bili","bangumi","flix"].indexOf(x)>=0;});
+      if(indep.length>=2)return true;
+      return indep.some(function(x){return GENRE_STRONG_GROUPS[x];});
+    }
+    return groups.length>=1;
+  }
+  var movieTitles={};
+  Object.keys(pool).forEach(function(k){
+    if(pool[k].side==="movie")movieTitles[pool[k].item.title]=1;});
   ORDER.genre=GENRE_DEFS.map(function(g){return g.slug;});
   GENRE_DEFS.forEach(function(g){
     ["tv","movie"].forEach(function(side){
       var rows=Object.keys(pool).map(function(k){return pool[k];}).filter(function(e){
         if(e.side!==side)return false;
+        /* 同名已在电影侧的动漫条目是剧场版，不再进电视剧侧题材榜 */
+        if(side==="tv"&&["动漫","番剧","国创"].indexOf(e.item.kind)>=0&&movieTitles[e.item.title])return false;
         if(g.slug==="genre-animation"&&side==="movie")
-          return genreTokens(e.item.genre).indexOf("动画")>=0;
-        if(g.slug==="genre-animation")return e.item.kind==="动漫";
-        var toks=genreTokens(e.item.genre);
-        return g.words.some(function(w){
-          return toks.some(function(t){return t.indexOf(w)>=0;});});
+          return genreTokens(e.item.genre).indexOf("动画")>=0&&admitted(e,g);
+        if(g.slug==="genre-animation")
+          /* 特摄是真人剧，平台偶尔误归动漫，不进动画榜 */
+          return ["动漫","番剧","国创"].indexOf(e.item.kind)>=0&&
+            !/特摄/.test((e.item.genre||"")+(e.item.teaser||""));
+        return admitted(e,g);
       });
       rows.sort(function(a,b){
         if(b.score!==a.score)return b.score-a.score;
         return String(b.item.year||"").localeCompare(String(a.item.year||""));
       });
-      var items=rows.slice(0,200).map(function(e){return Object.assign({},e.item);});
+      /* 同名只留一条（真人版/动漫版同名时留热度高的） */
+      var seen={},items=[];
+      rows.forEach(function(e){
+        if(seen[e.item.title]||items.length>=200)return;
+        seen[e.item.title]=1;
+        items.push(Object.assign({},e.item));
+      });
       addList(g.slug+"-"+side,g.name+"·"+(side==="tv"?"电视剧":"电影"),null,items,
         {sub:g.name+"·"+(side==="tv"?"电视剧":"电影"),src:"题材聚合",keepOrder:true,color:"#f5f5f7"});
     });
   });
 }
-  buildGenreLists();
+buildGenreLists();
   /* 搜索池：全部榜单去重，优先保留信息全的那条 */
   var pool={};
   Object.keys(LISTS).forEach(function(id){LISTS[id].items.forEach(function(it){

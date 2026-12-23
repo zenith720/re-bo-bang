@@ -40,6 +40,7 @@ INDEX_PER_CAT = int(os.environ.get("INDEX_PER_CAT", "300"))
 INDEX_MIN_YEAR = int(os.environ.get("INDEX_MIN_YEAR", "2020"))
 TMDB_KEY = os.environ.get("TMDB_API_KEY", "").strip()
 ONLY = {s.strip() for s in os.environ.get("ONLY", "").split(",") if s.strip()}
+SKIP_INDEX = os.environ.get("SKIP_INDEX", "") == "1"
 
 UA_PC = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
          "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
@@ -419,14 +420,10 @@ def collect_yk(kind, target, index=False):
                 continue
             out.extend(parse_yk(d, kind, str(year)) for d in nodes[:per_year])
         return dedupe_keep_order(out)[:target]
-    pairs, seen, page = [], set(), 1
-    while len(pairs) < target and page <= 40:
-        nodes = yk_fetch(kind, page)
-        if not nodes:
-            break
-        before = len(pairs)
+    pairs, seen = [], set()
+    def take(nodes, year=""):
         for d in nodes:
-            it = parse_yk(d, kind)
+            it = parse_yk(d, kind, year)
             if not it:
                 continue
             key = (yk_show_id(d) or it["cid"], it["title"])
@@ -434,9 +431,19 @@ def collect_yk(kind, target, index=False):
                 continue
             seen.add(key)
             pairs.append((it, yk_show_id(d)))
-        if len(pairs) == before:
+    # 主榜只有一页（pageNo=2 为空，各类 1~25 条）；不足 target 时按年份
+    # 筛选榜从当年往下逐年补位（同平台同类、平台顺序原样），补满为止。
+    # 电影类平台本身给得极少，逐年扫完仍不足属平台上限。
+    take(yk_fetch(kind, 1))
+    failures = 0
+    for year in range(datetime.now(BEIJING).year, 2014, -1):
+        if len(pairs) >= target or failures >= 3:
             break
-        page += 1
+        try:
+            take(yk_fetch(kind, 1, year), str(year))
+            failures = 0
+        except Exception:  # noqa: BLE001
+            failures += 1
     pairs = pairs[:target]
     yk_fill_years(kind, pairs)
     return [it for it, _sid in pairs]
@@ -542,6 +549,24 @@ def bili_pub_date(season_id):
 def collect_bili_rank(kind, target):
     rows = bili_get("/pgc/web/rank/list",
                     {"day": 3, "season_type": BILI_RANK_TYPES[kind]}).get("list") or []
+    if not rows:
+        # 综艺热度榜接口长期返回空：改用片库索引 order=2（播放数）前 target 条，
+        # 顺序为平台返回原样；年份靠 season 详情补（下方 missing 逻辑共用）。
+        data = bili_get("/pgc/season/index/result", {
+            "season_type": BILI_INDEX_TYPES[kind], "page": 1,
+            "pagesize": max(target, 30), "area": -1, "is_finish": -1,
+            "type": 1, "sort": 0, "order": 2})
+        items = dedupe_keep_order(
+            [parse_bili_index(r, kind) for r in (data.get("list") or [])])[:target]
+        missing = [it for it in items if it and not it["year"]]
+        if missing:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                dates = pool.map(lambda it: bili_pub_date(it["cid"][4:]), missing)
+                for it, date in zip(missing, dates):
+                    if date:
+                        it["year"] = date[:4]
+                        it["releaseDate"] = date
+        return items
     ranks = [r.get("rank") for r in rows if isinstance(r.get("rank"), int)]
     if ranks != sorted(ranks):
         raise RuntimeError(f"bilibili {kind} rank 字段非升序，拒绝输出以免乱序")
@@ -560,8 +585,10 @@ def collect_bili_rank(kind, target):
 
 
 def parse_bili_index(item, kind, year=""):
-    score = item.get("score")
-    rating = float(score) if isinstance(score, (int, float)) and score > 0 else None
+    try:
+        rating = float(item.get("score")) or None
+    except (TypeError, ValueError):
+        rating = None
     return make_item("bili", "bili" + str(item.get("season_id")), item.get("title"),
                      kind, poster=item.get("cover"), teaser=item.get("subTitle"),
                      year=year or clean_year(item.get("index_show")),
@@ -602,6 +629,76 @@ def collect_bili_index(kind, target, index=True):
             page += 1
         out.extend(got[:per_year])
     return dedupe_keep_order(out)[:target]
+
+
+
+# ---------------------------------------------------------------- 海外 FlixPatrol
+# FlixPatrol 每平台每类只公布全球 Top10。扩容口径：全球榜 1~10 名原样保留，
+# 11 名起用同平台在美/台/港/新/韩/日六个国家榜的上榜积分续排
+# （积分 = Σ(11-名次)，同分比上榜国家数、再比最佳名次），封顶 target。
+# 数据源为 MakkaPakka518/List 的 flixpatrol 公开 JSON（每日更新）。
+FLIX_BASE = "https://raw.githubusercontent.com/MakkaPakka518/List/main/data/flixpatrol/"
+FLIX_COUNTRIES = ["united-states", "taiwan", "hong-kong", "singapore",
+                  "south-korea", "japan"]
+FLIX_PLATFORMS = {"netflix": "netflix", "hbo": "hbo-max", "disney": "disney",
+                  "prime": "amazon-prime", "apple": "apple-tv",
+                  "paramount": "paramount-plus"}
+
+
+def parse_flix(x, kind):
+    title = x.get("tmdbTitle") or x.get("title")
+    it = make_item("flix", "flix" + str(x.get("tmdbId") or x.get("title")),
+                   title, "tv" if kind == "tv" else "movie",
+                   poster=x.get("posterPath"), backdrop=x.get("backdropPath"),
+                   year=clean_year(x.get("releaseDate")),
+                   rating=x.get("rating") or None, desc=x.get("description"))
+    if it:
+        it["origTitle"] = x.get("title") or ""
+        if x.get("tmdbId"):
+            it["tmdbId"] = x["tmdbId"]
+        if x.get("releaseDate"):
+            it["releaseDate"] = x["releaseDate"]
+    return it
+
+
+def collect_flix(target):
+    """返回 {list_id: items}，list_id 与前端一致：netflix-tv / netflix-movies 等。"""
+    def fetch(name):
+        body, _ = http_json(FLIX_BASE + name + ".json",
+                            {"User-Agent": UA_PC}, timeout=30)
+        return body
+    world = fetch("world")
+    countries = []
+    for name in FLIX_COUNTRIES:
+        try:
+            countries.append(fetch(name))
+        except Exception:  # noqa: BLE001
+            continue
+    out = {}
+    for key, slug in FLIX_PLATFORMS.items():
+        for kind in ("tv", "movies"):
+            def chart(doc):
+                return (((doc.get("platforms") or {}).get(slug) or {})
+                        .get("charts") or {}).get(kind) or []
+            head = [parse_flix(x, kind) for x in chart(world)]
+            head = dedupe_keep_order(head)
+            seen = {(it["cid"], it["title"]) for it in head}
+            scores = {}
+            for doc in countries:
+                for x in chart(doc):
+                    it = parse_flix(x, kind)
+                    if not it or (it["cid"], it["title"]) in seen:
+                        continue
+                    rank = x.get("rank") if isinstance(x.get("rank"), int) else 10
+                    entry = scores.setdefault((it["cid"], it["title"]),
+                                              [0, 0, 99, it])
+                    entry[0] += max(0, 11 - rank)
+                    entry[1] += 1
+                    entry[2] = min(entry[2], rank)
+            extras = [e[3] for e in sorted(
+                scores.values(), key=lambda e: (-e[0], -e[1], e[2]))]
+            out[f"{key}-{kind}"] = (head + extras)[:target]
+    return out
 
 
 # ---------------------------------------------------------------- TMDB（可选）
@@ -795,8 +892,21 @@ def main():
             add_index(items, platform)
             print(f"[rank] {list_id}: {len(items)}")
 
+    if not ONLY or "flix" in ONLY:
+        try:
+            for list_id, items in collect_flix(RANK_CAP).items():
+                items = enrich_tmdb(items)
+                for i, it in enumerate(items, 1):
+                    it["rank"] = i
+                lists[list_id] = items
+                counts[list_id] = len(items)
+                print(f"[rank] {list_id}: {len(items)}")
+        except Exception as err:  # noqa: BLE001
+            errors.append(f"flix: {err}")
+            print(f"[rank] flix FAILED: {err}")
+
     index_jobs = []
-    for platform, kinds, collector in INDEX_JOBS:
+    for platform, kinds, collector in ([] if SKIP_INDEX else INDEX_JOBS):
         if ONLY and platform not in ONLY:
             continue
         target = 500 if platform == "bili" else INDEX_PER_CAT
@@ -827,7 +937,7 @@ def main():
     (ROOT / "data").mkdir(parents=True, exist_ok=True)
     if lists:
         payload = {"updatedAt": now,
-                   "source": "腾讯/爱奇艺/优酷/芒果TV/B站 平台热度榜（每类封顶30，平台顺序原样）",
+                   "source": "腾讯/爱奇艺/优酷/芒果TV/B站 平台热度榜 + FlixPatrol 海外榜（每类封顶30）",
                    "counts": counts, "errors": errors, "lists": lists}
         (ROOT / "data" / "platform-rank.json").write_text(
             json.dumps(payload, ensure_ascii=False, separators=(",", ":")),

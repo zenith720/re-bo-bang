@@ -539,7 +539,7 @@ def bili_season_detail(season_id):
             if m and clean_year(m.group(1)):
                 date = m.group(1)
         styles = [str(x).strip() for x in (result.get("styles") or []) if str(x).strip()]
-        genre = " / ".join(styles[:4])
+        genre = " / ".join(styles[:6])
     except Exception:  # noqa: BLE001
         date, genre = "", ""
     with _BILI_DETAIL_LOCK:
@@ -608,8 +608,17 @@ BILI_GENRE_STYLES = {
 }
 
 
+# 风格名与详情 styles 词表不完全一致时的等价词（校验用）
+BILI_STYLE_SYNONYMS = {"搞笑": {"搞笑", "喜剧"}, "恋爱": {"恋爱", "爱情"},
+                       "推理": {"推理", "悬疑"}, "情感": {"情感", "爱情", "言情"}}
+
+
 def collect_bili_genre(kind, style_id, style_name, target=200):
-    """按风格拉 B站片库（order=2 播放序），条目标注该题材。"""
+    """按风格拉 B站片库（order=2 播放序）给题材榜供数。
+
+    题材不直接写风格名充数：逐条取详情 styles 校验，详情题材里没有
+    该风格（或等价词）的剔除，genre 写详情原题材。风格筛选偶有串入
+    （同一部片霸多个风格榜首），不校验会把非该题材的片顶进题材榜。"""
     out, page = [], 1
     while len(out) < target and page <= 4:
         data = bili_get("/pgc/season/index/result", {
@@ -622,25 +631,28 @@ def collect_bili_genre(kind, style_id, style_name, target=200):
         for r in rows:
             it = parse_bili_index(r, kind)
             if it:
-                it["genre"] = style_name
                 out.append(it)
         out = dedupe_keep_order(out)
         page += 1
     out = out[:target]
-    # 缺年份的补详情上线日期+完整题材（题材榜卡片年份要齐）
-    missing = [it for it in out if not it["year"]]
-    if missing:
-        with ThreadPoolExecutor(max_workers=24) as pool:
-            details = pool.map(lambda it: bili_season_detail(it["cid"][4:]), missing)
-            for it, (date, genre) in zip(missing, details):
-                if date:
-                    it["year"] = date[:4]
-                    it["releaseDate"] = date
-                if genre and style_name not in genre:
-                    it["genre"] = style_name + " / " + genre
-                elif genre:
-                    it["genre"] = genre
-    return out
+    accept = BILI_STYLE_SYNONYMS.get(style_name, {style_name})
+    with ThreadPoolExecutor(max_workers=24) as pool:
+        details = list(pool.map(lambda it: bili_season_detail(it["cid"][4:]), out))
+    kept = []
+    for it, (date, genre) in zip(out, details):
+        if date and not it["year"]:
+            it["year"] = date[:4]
+            it["releaseDate"] = date
+        if genre:
+            tokens = {t.strip() for t in genre.split("/")}
+            if not (tokens & accept):
+                continue  # 详情题材不含该风格：风格筛选串入，剔除
+            it["genre"] = genre
+        else:
+            # 详情拉不到：保留但只标风格名，前端按单源证据处理
+            it["genre"] = style_name
+        kept.append(it)
+    return kept
 
 
 def parse_bili_index(item, kind, year=""):
@@ -761,8 +773,28 @@ def collect_flix(target):
 
 
 # ---------------------------------------------------------------- Bangumi 题材供数
+def bangumi_tag_ok(subject_id, tag):
+    """Bangumi 标签是用户打的，梗标签会把非恐怖番顶进恐怖榜
+    （如乐队番被打「恐怖」）。逐条查标签计数：该标签需有足够
+    人数且占最高标签一定比例才算数。查不到时不放行（宁缺毋滥）。"""
+    try:
+        body, _ = http_json(f"https://api.bgm.tv/v0/subjects/{subject_id}",
+                            {"User-Agent": "re-bo-bang/1.0 (hotlist genre donor)"},
+                            timeout=30, retries=1)
+    except Exception:  # noqa: BLE001
+        return False
+    tags = {t.get("name"): t.get("count") or 0 for t in (body.get("tags") or [])}
+    count = tags.get(tag, 0)
+    top = max(tags.values(), default=0)
+    if tag == "恐怖" and count < tags.get("惊悚", 0):
+        # 惊悚标签比恐怖还多的是惊悚/黑暗番，恐怖只是梗标签
+        return False
+    return count >= 20 and top > 0 and count >= top * 0.03
+
+
 def collect_bangumi_genre(tag, target=100):
-    """Bangumi 按标签拉动画（免密钥），给恐怖等国内平台缺题材的榜供数。"""
+    """Bangumi 按标签拉动画（免密钥），给恐怖等国内平台缺题材的榜供数。
+    候选再逐条用标签计数校验，弱/梗标签剔除。"""
     out, offset = [], 0
     while len(out) < target and offset < 200:
         body, _ = http_json(
@@ -789,7 +821,9 @@ def collect_bangumi_genre(tag, target=100):
                 out.append(it)
         out = dedupe_keep_order(out)
         offset += 50
-    return out[:target]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        oks = list(pool.map(lambda it: bangumi_tag_ok(it["cid"][3:], tag), out))
+    return [it for it, ok in zip(out, oks) if ok][:target]
 
 
 # ---------------------------------------------------------------- TMDB（可选）
@@ -1075,34 +1109,72 @@ def main():
                 print(f"[genre] bili-{kind}-{name}: {len(items)}", flush=True)
 
     try:
-        horror = dedupe_keep_order(collect_bangumi_genre("恐怖")
-                                   + collect_bangumi_genre("惊悚"))
+        # 只拉「恐怖」标签：惊悚是另一回事，混进来会把惊悚片顶进恐怖榜
+        horror = dedupe_keep_order(collect_bangumi_genre("恐怖"))
         for i, it in enumerate(horror, 1):
             it["rank"] = i
         lists["genre-src-bangumi-horror"] = horror
         counts["genre-src-bangumi-horror"] = len(horror)
-        print(f"[genre] bangumi-恐怖/惊悚: {len(horror)}", flush=True)
+        print(f"[genre] bangumi-恐怖: {len(horror)}", flush=True)
     except Exception as err:  # noqa: BLE001
         errors.append(f"genre-src bangumi-horror: {err}")
         print(f"[genre] bangumi-恐怖 FAILED: {err}", flush=True)
 
     # 跨平台同名互补题材：爱奇艺/海外榜本身不带题材，同名条目在别的
-    # 平台/索引有题材就补上（只补空缺，不覆盖平台原标注）
-    genre_by_title = {}
-    for items in lists.values():
+    # 平台/索引有题材就补上（只补空缺，不覆盖平台原标注）。
+    # 必须同类型（剧集/电影/动漫分开）且年份对得上（同年或差一年内，
+    # 容忍上架年/首播年差异），否则同名不同作会串题材（如真人版与
+    # 动漫版同名）。供数榜不作题材来源、也不接受互补（其题材已校验）。
+    def genre_candidates():
+        cand = {}
+        for list_id, items in lists.items():
+            if list_id.startswith("genre-src-"):
+                continue
+            for it in items:
+                if it.get("genre") and it.get("title"):
+                    key = (it["title"], it.get("kind") or "")
+                    cand.setdefault(key, []).append(
+                        (it.get("year") or "", it["genre"]))
+        for entry in index_pool.values():
+            if entry.get("g") and entry.get("t"):
+                key = (entry["t"], entry.get("k") or "")
+                cand.setdefault(key, []).append((entry.get("y") or "", entry["g"]))
+        return cand
+
+    def pick_genre(cand, title, kind, year):
+        rows = cand.get((title, kind)) or []
+        if not rows:
+            return ""
+        def year_ok(y):
+            if not y or not year:
+                return True
+            try:
+                return abs(int(y) - int(year)) <= 1
+            except ValueError:
+                return y == year
+        exact = [g for y, g in rows if y and year and y == year]
+        if exact:
+            return exact[0]
+        near = {g for y, g in rows if year_ok(y)}
+        # 年份对不齐时只在候选题材唯一时才补，多义不补防串
+        return near.pop() if len(near) == 1 else ""
+
+    cand = genre_candidates()
+    for list_id, items in lists.items():
+        if list_id.startswith("genre-src-"):
+            continue
         for it in items:
-            if it.get("genre") and it.get("title"):
-                genre_by_title.setdefault(it["title"], it["genre"])
+            if not it.get("genre") and it.get("title"):
+                g = pick_genre(cand, it["title"], it.get("kind") or "",
+                               it.get("year") or "")
+                if g:
+                    it["genre"] = g
     for entry in index_pool.values():
-        if entry.get("g") and entry.get("t"):
-            genre_by_title.setdefault(entry["t"], entry["g"])
-    for items in lists.values():
-        for it in items:
-            if not it.get("genre") and genre_by_title.get(it.get("title")):
-                it["genre"] = genre_by_title[it["title"]]
-    for entry in index_pool.values():
-        if not entry.get("g") and genre_by_title.get(entry.get("t")):
-            entry["g"] = genre_by_title[entry["t"]]
+        if not entry.get("g") and entry.get("t"):
+            g = pick_genre(cand, entry["t"], entry.get("k") or "",
+                           entry.get("y") or "")
+            if g:
+                entry["g"] = g
 
     if not lists and not index_pool:
         raise SystemExit("全部采集失败，保留旧数据文件不覆盖")

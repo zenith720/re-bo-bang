@@ -1562,13 +1562,19 @@ function buildData(d){
   function platList(id,title,src,kind,fallback){
     var raw=ownLists[id]||[];
     var fb=(fallback||[]).slice(0,30);
-    var items=raw.length?raw.slice(0,30).map(function(x){
+    var items=raw.slice(0,30).map(function(x){
         var it=norm(x,PLAT[src].name,CH_KIND[kind]||KIND_LABEL[kind]);
         notePlatform(it,PLAT[src].name);
         (x.alsoOn||[]).forEach(function(o){if(PLAT[o])notePlatform(it,PLAT[o].name);});
-        return it;})
-      :enrichYear(fb,raw);
-    if(raw.length)enrichYear(items,fb);
+        return it;});
+    enrichYear(items,fb);
+    /* 自有榜不足 30 时用看点源同平台同类条目按原序补位去重，补满 30 */
+    if(items.length<30){
+      var seenT={};items.forEach(function(it){seenT[it.title]=1;});
+      fb.forEach(function(it){
+        if(items.length>=30||seenT[it.title])return;
+        seenT[it.title]=1;items.push(it);});
+    }
     addList(id,title,null,items,{sub:title,src:raw.length?"平台热度榜":"平台看点源",
       updated:raw.length?ownUpd:qqUpd,color:PLAT[src].color,keepOrder:true});
   }
@@ -1654,11 +1660,14 @@ function buildData(d){
   [["netflix","netflix"],["hbo","hbo-max"],["disney","disney"],["prime","amazon-prime"],["apple","apple-tv"],["paramount","paramount-plus"]].forEach(function(pair){
     var key=pair[0],slug=pair[1],p=plats[slug];
     ["tv","movies"].forEach(function(kind){
-      var arr=(p&&p.charts&&p.charts[kind])||[];
+      /* 优先自有采集海外榜：全球 Top10 原样 + 各国榜积分续排至 30；
+         自有数据缺失时回退 FlixPatrol 全球 Top10 */
+      var own=ownLists[key+"-"+kind]||[];
+      var arr=own.length?own:((p&&p.charts&&p.charts[kind])||[]);
       addList(key+"-"+kind,PLAT[key].name+"·"+(kind==="tv"?"电视剧":"电影"),null,
-        plain(arr,PLAT[key].name,kind==="tv"?"剧集":"电影"),
-        {sub:"全球观看 TOP10（FlixPatrol 只公布前10，这就是全量）"+(d.flix&&d.flix.chartDate?" · "+d.flix.chartDate+" 榜单":"")+" · 含回热老剧",
-         src:"FlixPatrol",keepOrder:true,updated:d.flix&&d.flix.updatedAt,color:PLAT[key].color});
+        plain(arr.slice(0,30),PLAT[key].name,kind==="tv"?"剧集":"电影"),
+        {sub:PLAT[key].name+"·"+(kind==="tv"?"电视剧":"电影"),
+         src:"FlixPatrol",keepOrder:true,updated:own.length?ownUpd:(d.flix&&d.flix.updatedAt),color:PLAT[key].color});
     });
     ORDER.overseas.push(key);
   });
@@ -1668,6 +1677,26 @@ function buildData(d){
     {sub:"豆瓣热门日剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#ff8fb3"});
   addList("douban-kr","豆瓣韩剧","overseas",plain(d.douban&&d.douban.tv_korean,"","剧集"),
     {sub:"豆瓣热门韩剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#f5f5f7"});
+
+  /* 不足 30 的综合/豆瓣榜用同类榜条目补位去重（原榜顺序在前，补位在后，
+     随后统一按热度重排重编号）；地区榜（美剧/日剧/韩剧）不跨地区凑数 */
+  function topUp(id,donorIds,cap){
+    var L=LISTS[id];if(!L||L.items.length>=cap)return;
+    var seen={};L.items.forEach(function(it){seen[keyOf(it)]=1;seen[it.title]=1;});
+    donorIds.forEach(function(did){
+      var D=LISTS[did];if(!D)return;
+      D.items.forEach(function(it){
+        if(L.items.length>=cap||seen[keyOf(it)]||seen[it.title])return;
+        seen[keyOf(it)]=1;seen[it.title]=1;
+        L.items.push(Object.assign({},it));});
+    });
+  }
+  topUp("guduo-show",["douban-show","qq-show","iq-show","mgtv-show"],30);
+  topUp("guduo-movie",["qq-movie","iq-movie","yk-movie","mgtv-movie","bili-movie"],30);
+  topUp("douban-show",["guduo-show","qq-show","iq-show","mgtv-show"],30);
+  topUp("douban-doc",["bili-doc","mgtv-doc"],30);
+  topUp("douban-anime",["bangumi","guochuang"],30);
+  topUp("guochuang",["bili-anime","qq-anime","iq-anime","yk-anime"],30);
 
   /* 全局补全：同一部剧在别的榜有简介/集数/日期时补上 */
   var enrich={};

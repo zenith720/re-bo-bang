@@ -2984,6 +2984,38 @@ function searchHitOk(q,title,origTitle,date){
   if(y>=2020)return true;
   return sc>=80;
 }
+var tmdbEpCache={},tmdbEpBusy={};
+function tmdbDetailUrl(id){
+  var key=tmdbKey();
+  if(key.indexOf("eyJ")===0)return {url:"https://api.themoviedb.org/3/tv/"+id+"?language=zh-CN",
+    headers:{"Accept":"application/json","Authorization":"Bearer "+key}};
+  return {url:"https://api.themoviedb.org/3/tv/"+id+"?language=zh-CN&api_key="+encodeURIComponent(key),
+    headers:{"Accept":"application/json"}};
+}
+function fetchTmdbEpisodeText(id){
+  if(tmdbEpCache[id]!=null)return Promise.resolve(tmdbEpCache[id]);
+  if(!tmdbKey()||!id)return Promise.resolve("");
+  var req=tmdbDetailUrl(id);
+  return fetchTimeout(req.url,{headers:req.headers},5000)
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      var txt=(d&&d.number_of_episodes)?d.number_of_episodes+"集":"";
+      tmdbEpCache[id]=txt;return txt;})
+    .catch(function(){return "";});
+}
+function enrichTmdbEpisodes(q){
+  var items=(tmdbHitsCache[q]||[]).filter(function(it){
+    return it.mediaType==="tv"&&it.tmdbId&&!it.episodeText;});
+  if(!items.length||tmdbEpBusy[q])return;
+  tmdbEpBusy[q]=1;
+  Promise.all(items.map(function(it){
+    return fetchTmdbEpisodeText(it.tmdbId).then(function(txt){
+      if(txt)it.episodeText=txt;});
+  })).then(function(){
+    delete tmdbEpBusy[q];
+    if(state.query.trim()===q)scheduleRenderSearch();
+  });
+}
 function loadTmdbSearch(q){
   var key=tmdbKey();
   if(!key||tmdbHitsCache[q]||tmdbSearching===q||tmdbSearchErr[q])return;
@@ -3009,6 +3041,7 @@ function loadTmdbSearch(q){
         platform:"",_plats:[],rank:null,listTitle:"",listMaxPop:null};});
     tmdbSearching="";delete tmdbSearchErr[q];
     if(state.query.trim()===q)renderSearch();
+    enrichTmdbEpisodes(q);
   }).catch(function(err){
     tmdbSearching="";
     tmdbSearchErr[q]=/http(401|403)/.test(String(err&&err.message))
@@ -3046,11 +3079,26 @@ function fetchTimeout(url,opts,ms){
   return fetch(url,opts).then(function(r){clearTimeout(t);return r;},
     function(e){clearTimeout(t);throw e;});
 }
+function epCountText(n){
+  var v=parseInt(n,10);
+  return (isFinite(v)&&v>0)?v+"集":"";
+}
+function epFieldText(v){
+  if(v==null)return "";
+  if(typeof v==="number")return epCountText(v);
+  var x=String(v).trim();
+  if(!x)return "";
+  if(/^\d+$/.test(x))return epCountText(x);
+  var m=x.match(/(?:全|共|更新至第?|第)?\s*(\d+)\s*[集话期]/);
+  if(m&&/(全|共|更新至)/.test(x))return x.replace(/\s+/g,"");
+  return m?m[1]+"集":"";
+}
 function extItem(o){
   return {title:o.title||"",origTitle:o.origTitle||"",tmdbId:null,
     mediaType:o.mediaType||"tv",kind:o.kind||"",posterPath:o.posterPath||"",
     backdropPath:"",rating:o.rating||null,doubanRating:null,popularity:null,
-    releaseDate:o.releaseDate||"",lastUpdateDate:"",episodeText:"",
+    releaseDate:o.releaseDate||"",lastUpdateDate:"",
+    episodeText:(o.mediaType==="movie"?"":(o.episodeText||"")),
     description:o.description||"",teaser:"",genre:o.genre||"",region:o.region||"",
     platform:"",_plats:o.plats||[],rank:null,listTitle:"",listMaxPop:null};
 }
@@ -3089,6 +3137,7 @@ var EXT_LOADERS={
         var rd=String(a.releaseDate||"");
         var site={"腾讯":"腾讯视频","爱奇艺":"爱奇艺","优酷":"优酷","芒果":"芒果TV","哔哩哔哩":"B站"}[a.siteName]||a.siteName||"";
         return extItem({title:a.albumTitle,mediaType:kind==="电影"?"movie":"tv",kind:kind,
+          episodeText:epFieldText(a.totalNum||a.episodeCount||a.totalEpisode||a.updateNum||a.albumSubTitle||""),
           releaseDate:rd.length===8?rd.slice(0,4)+"-"+rd.slice(4,6)+"-"+rd.slice(6,8):"",
           posterPath:a.albumVImage||a.albumImg||"",genre:String(a.tag||"").split(",").slice(0,3).join(" / "),
           region:a.region||"",plats:site?[site]:[]});});});
@@ -3107,7 +3156,9 @@ var EXT_LOADERS={
         var year=ym?parseInt(ym[1],10):0;
         if(!title||!searchHitOk(q,title,"",year?year+"-01-01":""))return;
         var descEl=el.querySelector(".text-2");
-        out.push(extItem({title:title,mediaType:el.className.indexOf("search-movie")>=0?"movie":"tv",
+        var epM=/(全\d+集|更新至\d+集|共\d+集)/.exec(el.textContent||"");
+        out.push(extItem({title:title,episodeText:epM?epM[1]:"",
+          mediaType:el.className.indexOf("search-movie")>=0?"movie":"tv",
           kind:el.className.indexOf("search-movie")>=0?"电影":"剧集",
           releaseDate:year?year+"-01-01":"",posterPath:img?(img.getAttribute("src")||"").replace(/^http:/,"https:"):"",
           description:descEl?descEl.textContent.replace(/\s+/g," ").trim():""}));
@@ -3121,6 +3172,7 @@ var EXT_LOADERS={
       return ((d&&d.list)||[]).filter(function(x){
         return searchHitOk(q,x.name_cn||x.name,x.name,x.air_date);}).slice(0,12).map(function(x){
         return extItem({title:x.name_cn||x.name,origTitle:x.name_cn?x.name:"",
+          episodeText:epCountText(x.eps||x.eps_count),
           mediaType:"tv",kind:"动漫",releaseDate:x.air_date||"",
           posterPath:((x.images&&(x.images.large||x.images.common))||"").replace(/^http:/,"https:"),
           rating:(x.rating&&x.rating.score)||null,description:x.summary||""});});});
@@ -3129,13 +3181,21 @@ var EXT_LOADERS={
     return fetchTimeout("https://api.tvmaze.com/search/shows?q="+encodeURIComponent(q))
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
-      return (d||[]).map(function(x){return x.show;}).filter(function(x){
-        return x&&searchHitOk(q,x.name,"",x.premiered);}).slice(0,12).map(function(x){
+      var shows=(d||[]).map(function(x){return x.show;}).filter(function(x){
+        return x&&searchHitOk(q,x.name,"",x.premiered);}).slice(0,12);
+      var items=shows.map(function(x){
         return extItem({title:x.name,mediaType:"tv",kind:"剧集",
           releaseDate:x.premiered||"",posterPath:(x.image&&(x.image.original||x.image.medium))||"",
           rating:(x.rating&&x.rating.average)||null,
           genre:(x.genres||[]).join(" / "),
-          description:String(x.summary||"").replace(/<[^>]+>/g,"")});});});
+          description:String(x.summary||"").replace(/<[^>]+>/g,"")});});
+      return Promise.all(shows.slice(0,8).map(function(x,i){
+        if(!x.id)return null;
+        return fetchTimeout("https://api.tvmaze.com/shows/"+x.id+"/episodes",{},5000)
+          .then(function(r){return r.ok?r.json():null;})
+          .then(function(eps){if(Array.isArray(eps)&&eps.length)items[i].episodeText=eps.length+"集";})
+          .catch(function(){});
+      })).then(function(){return items;});});
   },
   trakt:function(q){
     var client=(typeof traktClient==="function")?traktClient():"";
@@ -3149,6 +3209,7 @@ var EXT_LOADERS={
         var e=x.movie||x.show;return e&&searchHitOk(q,e.title,"",e.year);}).slice(0,12).map(function(x){
         var e=x.movie||x.show,isMovie=x.type==="movie";
         return extItem({title:e.title,mediaType:isMovie?"movie":"tv",
+          episodeText:isMovie?"":epCountText(e.aired_episodes),
           kind:isMovie?"电影":"剧集",releaseDate:e.year?e.year+"-01-01":"",
           rating:e.rating||null,description:e.overview||"",
           genre:(e.genres||[]).join(" / ")});});});
@@ -3161,6 +3222,7 @@ var EXT_LOADERS={
         return x&&x.title&&searchHitOk(q,x.title,x.sub_title||"",x.year);}).slice(0,10).map(function(x){
         var isTv=/tv|电视剧|剧集/i.test(String(x.type||""))||!!x.episode;
         return extItem({title:x.title,mediaType:isTv?"tv":"movie",
+          episodeText:isTv?epFieldText(x.episode):"",
           kind:isTv?"剧集":"电影",releaseDate:x.year?x.year+"-01-01":"",
           posterPath:String(x.img||"").replace(/^http:/,"https:")});});});
   },
@@ -3178,6 +3240,7 @@ var EXT_LOADERS={
           if(!title||!searchHitOk(q,title,x.org_title||"",year?year+"-01-01":""))return;
           var mt=x.media_type,kind=mt===2?"电影":mt===3?"纪录片":mt===6?"综艺":mt===5?"剧集":"动漫";
           out.push(extItem({title:title,origTitle:x.org_title||"",
+            episodeText:kind==="电影"?"":epFieldText(x.index_show||x.ep_size||x.new_ep&&x.new_ep.index_show),
             mediaType:kind==="电影"?"movie":"tv",kind:kind,
             releaseDate:year?year+"-01-01":"",
             posterPath:String(x.cover||"").replace(/^\/\//,"https://"),
@@ -3195,11 +3258,13 @@ var EXT_LOADERS={
       if(!Array.isArray(list))list=[];
       return list.map(function(x){
         return {title:x.word||x.title||x.name||"",year:x.year||"",
-          pic:x.pic||x.cover||x.img||"",type:String(x.type||x.subtype||"")};
+          pic:x.pic||x.cover||x.img||"",type:String(x.type||x.subtype||""),
+          ep:x.totalEpisode||x.episodeCount||x.totalNum||x.updateInfo||""};
       }).filter(function(x){
         return x.title&&searchHitOk(q,x.title,"",x.year);}).slice(0,10).map(function(x){
         var isMovie=/电影|movie/i.test(x.type);
         return extItem({title:x.title,mediaType:isMovie?"movie":"tv",
+          episodeText:isMovie?"":epFieldText(x.ep),
           kind:isMovie?"电影":"剧集",releaseDate:x.year?String(x.year).slice(0,4)+"-01-01":"",
           posterPath:String(x.pic).replace(/^http:/,"https:"),plats:["腾讯视频"]});});});
   },
@@ -3211,17 +3276,19 @@ var EXT_LOADERS={
       return list.map(function(x){
         if(typeof x==="string")return {title:x};
         return {title:x.c||x.title||x.word||x.name||"",year:x.year||"",
-          pic:x.pic||x.cover||x.img||""};
+          pic:x.pic||x.cover||x.img||"",
+          ep:x.totalEpisode||x.episodeCount||x.totalNum||x.updateInfo||""};
       }).filter(function(x){
         return x.title&&searchHitOk(q,x.title,"",x.year);}).slice(0,10).map(function(x){
         return extItem({title:x.title,mediaType:"tv",kind:"剧集",
+          episodeText:epFieldText(x.ep),
           releaseDate:x.year?String(x.year).slice(0,4)+"-01-01":"",
           posterPath:String(x.pic||"").replace(/^http:/,"https:"),plats:["优酷"]});});});
   },
   anilist:function(q){
     return fetchTimeout("https://graphql.anilist.co",{method:"POST",
       headers:{"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify({query:"query($s:String){Page(perPage:15){media(search:$s,type:ANIME,sort:SEARCH_MATCH){title{romaji native english}startDate{year month day}coverImage{large}averageScore format description(asHtml:false)}}}",
+      body:JSON.stringify({query:"query($s:String){Page(perPage:15){media(search:$s,type:ANIME,sort:SEARCH_MATCH){title{romaji native english}startDate{year month day}coverImage{large}averageScore episodes format description(asHtml:false)}}}",
         variables:{s:q}})})
     .then(function(r){if(!r.ok)throw new Error("http"+r.status);return r.json();})
     .then(function(d){
@@ -3233,6 +3300,7 @@ var EXT_LOADERS={
         var t=x.title||{},sd=x.startDate||{};
         var rd=sd.year?sd.year+"-"+String(sd.month||1).padStart(2,"0")+"-"+String(sd.day||1).padStart(2,"0"):"";
         return extItem({title:t.native||t.romaji||t.english||"",origTitle:t.romaji||"",
+          episodeText:x.format==="MOVIE"?"":epCountText(x.episodes),
           mediaType:x.format==="MOVIE"?"movie":"tv",
           kind:x.format==="MOVIE"?"电影":"动漫",releaseDate:rd,
           posterPath:(x.coverImage&&x.coverImage.large)||"",
@@ -3247,6 +3315,7 @@ var EXT_LOADERS={
         return searchHitOk(q,x.title_japanese||x.title||"",x.title||"",
           (x.aired&&x.aired.from)||x.year);}).slice(0,10).map(function(x){
         return extItem({title:x.title_japanese||x.title||"",origTitle:x.title||"",
+          episodeText:x.type==="Movie"?"":epCountText(x.episodes),
           mediaType:x.type==="Movie"?"movie":"tv",
           kind:x.type==="Movie"?"电影":"动漫",
           releaseDate:String((x.aired&&x.aired.from)||"").slice(0,10),
@@ -3265,6 +3334,7 @@ var EXT_LOADERS={
       .slice(0,10).map(function(a){
         var t=a.titles||{};
         return extItem({title:t.ja_jp||a.canonicalTitle||"",origTitle:a.canonicalTitle||"",
+          episodeText:a.subtype==="movie"?"":epCountText(a.episodeCount),
           mediaType:a.subtype==="movie"?"movie":"tv",
           kind:a.subtype==="movie"?"电影":"动漫",releaseDate:a.startDate||"",
           posterPath:(a.posterImage&&(a.posterImage.large||a.posterImage.original||a.posterImage.medium))||"",
@@ -3280,6 +3350,7 @@ var EXT_LOADERS={
         var img=(x.image&&(x.image.original||x.image.preview))||"";
         if(img&&img.indexOf("http")!==0)img="https://shikimori.one"+img;
         return extItem({title:x.name||"",mediaType:x.kind==="movie"?"movie":"tv",
+          episodeText:x.kind==="movie"?"":epCountText(x.episodes||x.episodes_aired),
           kind:x.kind==="movie"?"电影":"动漫",releaseDate:x.aired_on||"",
           posterPath:img,rating:parseFloat(x.score)||null});});});
   },
@@ -3380,6 +3451,8 @@ function renderSearch(){
       if(!dup.releaseDate&&it.releaseDate)dup.releaseDate=it.releaseDate;
       if(!dup.origTitle&&it.origTitle)dup.origTitle=it.origTitle;
       if(!dup.description&&it.description)dup.description=it.description;
+      if(!dup.episodeText&&it.episodeText)dup.episodeText=it.episodeText;
+      if(!dup.tmdbId&&it.tmdbId)dup.tmdbId=it.tmdbId;
       dup._srcs=dup._srcs||[];
       if(dup._srcs.indexOf(label)<0)dup._srcs.push(label);
       return;
@@ -3414,7 +3487,10 @@ function renderSearch(){
     html+=emptyHTML(_anyBusy?"正在搜索…":"没搜到",_anyBusy?"":"去外部站查查：");
   }else{
     html+='<div class="grid">'+hits.slice(0,120).map(function(it){
-      return cardHTML(it,{hideRank:true,badge:it.kind||"",sub:srcLine(it)});
+      var epT=it.mediaType==="movie"?"":epTextNorm(it.episodeText);
+      var sl=srcLine(it);
+      return cardHTML(it,{hideRank:true,badge:it.kind||"",
+        sub:[epT,sl==="—"?"":sl].filter(Boolean).join(" · ")||"—"});
     }).join("")+'</div>';
   }
   if(tmdbKey()&&tmdbSearching===q)
@@ -3491,6 +3567,13 @@ function rhythm(it){
 var detailDisplayRank=null;
 function openDetail(k,listId,opts){
   var it=findItem(k,listId);if(!it)return;
+  if(!it.episodeText&&it.mediaType!=="movie"&&it.tmdbId&&tmdbKey()
+    &&tmdbEpCache[it.tmdbId]==null){
+    fetchTmdbEpisodeText(it.tmdbId).then(function(txt){
+      if(txt){it.episodeText=txt;
+        if(detailKey===k&&currentSheet)openDetail(k,listId,{displayRank:detailDisplayRank});}
+    });
+  }
   if(!currentSheet){detailReturnScroll=window.scrollY;rememberScroll();}
   if(opts&&"displayRank" in opts)detailDisplayRank=opts.displayRank;
   detailKey=k;
@@ -3509,7 +3592,7 @@ function openDetail(k,listId,opts){
   if(it.kind)rows.push(["类型",esc(it.kind)]);
   if(it.szNote)rows.push(["首播/出品",esc(it.szNote)]);
   else if(plats.length)rows.push(["播出平台",'<span class="plat-tags">'+plats.map(function(p){return "<span>"+esc(p)+"</span>";}).join("")+"</span>"]);
-  if(it.episodeText)rows.push(["更新进度",esc(epTextNorm(it.episodeText))]);
+  if(it.episodeText)rows.push([/^\d+集$/.test(it.episodeText)?"集数":"更新进度",esc(epTextNorm(it.episodeText))]);
   var rh=rhythm(it);if(rh)rows.push(["更新节奏",esc(rh)]);
   if(it.lastUpdateDate)rows.push(["最近更新",esc(fmtDate(it.lastUpdateDate))+"（"+esc(relDays(it.lastUpdateDate))+"）"]);
   if(it.releaseDate)rows.push(["上线日期",esc(String(it.releaseDate).length<=4?String(it.releaseDate)+"年":fmtDate(it.releaseDate))+(isNew(it.releaseDate)?" · 近7天新上":"")]);

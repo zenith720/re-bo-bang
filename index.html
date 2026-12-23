@@ -1181,6 +1181,16 @@ nav{background:rgba(14,14,16,.88);backdrop-filter:blur(12px) saturate(135%);-web
 .backdrop img.bd-main{position:absolute;inset:0}
 .backdrop .bd-title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:26px;font-weight:800;color:rgba(255,255,255,.32)}
 .backdrop::after{background:linear-gradient(180deg,rgba(0,0,0,.03) 0%,rgba(0,0,0,.16) 52%,var(--bg2) 98%);pointer-events:none}
+/* 海报切换不卡旧图：新图没好之前只显示深灰占位/片名，好了再淡入。
+   放大图默认藏起，loaded 才显形，换一张时绝不把上一张顶在前面几秒。 */
+#posterViewer img{opacity:0}
+#posterViewer img.loaded{opacity:1}
+#posterViewer .pv-title{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  padding:32px;text-align:center;font-size:24px;font-weight:800;color:rgba(255,255,255,.4);pointer-events:none}
+.backdrop img.bd-main{opacity:0;transition:opacity .35s ease}
+.backdrop img.bd-main.loaded{opacity:1}
+.sheet-top .poster img{animation:none;opacity:0;transition:opacity .25s ease}
+.sheet-top .poster img.loaded{opacity:1}
 </style>
 <style>/* 输入框长按粘贴：覆盖任何全局禁选，安卓 WebView 长按出粘贴菜单 */
 input,textarea{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;touch-action:auto}
@@ -1229,7 +1239,7 @@ input,textarea{-webkit-user-select:text!important;user-select:text!important;-we
 <div class="sheet" id="detailSheet" role="dialog" aria-modal="true"></div>
 <div class="pick-mask" id="pickMask"></div>
 <div class="pick-sheet" id="pickSheet" role="dialog" aria-modal="true" aria-label="选择平台"></div>
-<div id="posterViewer" role="dialog" aria-modal="true" aria-label="海报大图"><img alt=""><button class="pv-close" aria-label="关闭大图">✕</button><div class="pv-hint">双指或双击缩放 · 点按关闭</div></div>
+<div id="posterViewer" role="dialog" aria-modal="true" aria-label="海报大图"><div class="pv-title"></div><img alt=""><button class="pv-close" aria-label="关闭大图">✕</button><div class="pv-hint">双指或双击缩放 · 点按关闭</div></div>
 <div id="toast"></div>
 <script>
 (function(){
@@ -3596,6 +3606,10 @@ function rhythm(it){
 var detailDisplayRank=null;
 function openDetail(k,listId,opts){
   var it=findItem(k,listId);if(!it)return;
+  /* 同一详情刷新（如集数后台补回）保留已加载的背景/海报节点，不重下不闪 */
+  var sameDetail=(detailKey===k&&currentSheet==="detail");
+  var keepBd=sameDetail?sheet.querySelector(".backdrop"):null;
+  var keepPoster=sameDetail?sheet.querySelector(".sheet-top .poster"):null;
   if(!it.episodeText&&it.mediaType!=="movie"&&it.tmdbId&&tmdbKey()
     &&tmdbEpCache[it.tmdbId]==null){
     fetchTmdbEpisodeText(it.tmdbId).then(function(txt){
@@ -3647,15 +3661,15 @@ function openDetail(k,listId,opts){
     +(bdPoster?'<img class="bd-poster" referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(bdPoster)+'"'
       +((bdRaw&&bdRaw!==bdPoster)?' data-fb="'+esc(bdRaw)+'"':"")
       +' data-fb-title="'+esc(it.title)+'" onerror="posterImgError(this)">':"")
-    +(it.backdropPath?'<img class="bd-main" referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(posterUrl(it.backdropPath,"w780"))+'"'+backdropSrcset(it.backdropPath)
-      +' onerror="this.remove()">':"")
+    +(it.backdropPath?'<img class="bd-main" referrerpolicy="no-referrer" decoding="async" alt="" src="'+esc(posterUrl(it.backdropPath,"w780"))+'"'
+      +' onload="this.classList.add(\'loaded\')" onerror="this.remove()">':"")
     +'</div>';
   sheet.innerHTML='<div class="sheet-bar"><button class="sheet-back" data-sheet-back aria-label="返回上一页">‹ 返回</button><i></i><button class="sheet-close" data-sheet-close aria-label="关闭详情">✕</button></div>'
     +bdHTML
     +'<div class="sheet-body"><div class="sheet-top">'
-    +'<div class="poster"'+(it.posterPath?' data-poster-zoom="'+esc(posterUrl(it.posterPath,"w780"))+'" data-poster-title="'+esc(it.title)+'" role="button" tabindex="0" aria-label="放大查看海报" title="点按放大海报"':"")+'>'
+    +'<div class="poster"'+(it.posterPath?' data-poster-zoom="'+esc(posterUrl(it.posterPath,"w780"))+'" data-poster-thumb="'+esc(posterUrl(it.posterPath))+'" data-poster-title="'+esc(it.title)+'" role="button" tabindex="0" aria-label="放大查看海报" title="点按放大海报"':"")+'>'
     +'<div class="noimg">'+esc(it.title)+'</div>'
-    +(it.posterPath?'<img referrerpolicy="no-referrer" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath,"w500"))+'"'+posterSrcset(it.posterPath,"104px")+' data-fb-title="'+esc(it.title)+'" onerror="posterImgError(this)">':"")+'</div>'
+    +(it.posterPath?'<img referrerpolicy="no-referrer" decoding="async" alt="'+esc(it.title)+' 海报" src="'+esc(posterUrl(it.posterPath))+'" data-fb-title="'+esc(it.title)+'" onload="this.classList.add(\'loaded\')" onerror="posterImgError(this)">':"")+'</div>'
     +'<div><h3>'+esc(it.title)+'</h3><div class="meta-line">'+esc(meta)+'</div></div></div>'
     +'<button class="fav-btn'+(fav?" on":"")+'" data-sheet-fav="'+esc(k)+'">'+(fav?"★ 已收藏 · 点按取消":"☆ 收藏追更")+'</button>'
     +'<div class="ext-links">'
@@ -3665,7 +3679,9 @@ function openDetail(k,listId,opts){
     +(rows.length?'<div class="kv">'+rows.map(function(r){return '<div class="row"><div class="k">'+r[0]+'</div><div class="v">'+r[1]+"</div></div>";}).join("")+"</div>":"")
     +((it.description||it.teaser)?'<div class="desc">'+esc(it.description||it.teaser)+"</div>":"")
     +"</div>";
-  sheet.scrollTop=0;
+  if(keepBd){var nb=sheet.querySelector(".backdrop");if(nb)nb.replaceWith(keepBd);}
+  if(keepPoster){var np=sheet.querySelector(".sheet-top .poster");if(np)np.replaceWith(keepPoster);}
+  if(!sameDetail)sheet.scrollTop=0;
   sheet.classList.add("animating");mask.classList.add("show");sheet.classList.add("show");setTimeout(function(){sheet.classList.remove("animating");},340);
   document.body.style.overflow="hidden";
   currentSheet="detail";detailListId=listId||"";
@@ -3698,7 +3714,7 @@ document.addEventListener("keydown",function(e){
 var posterViewer=$("#posterViewer"),pvImg=posterViewer.querySelector("img");
 var pvScale=1,pvX=0,pvY=0,pvPointers={},pvPinch=null,pvPan=null,pvTap=null,pvMoved=false,pvClosing=false;
 function pvApply(animate){
-  pvImg.style.transition=animate?"transform .3s cubic-bezier(.32,.72,.24,1)":"none";
+  pvImg.style.transition=animate?"transform .3s cubic-bezier(.32,.72,.24,1),opacity .25s ease":"opacity .25s ease";
   pvImg.style.transform="translate(-50%,-50%) translate("+pvX+"px,"+pvY+"px) scale("+pvScale+")";
 }
 function pvClamp(){
@@ -3707,19 +3723,50 @@ function pvClamp(){
   pvX=Math.max(-mx,Math.min(mx,pvX));pvY=Math.max(-my,Math.min(my,pvY));
 }
 function pvReset(animate){pvScale=1;pvX=0;pvY=0;pvApply(animate);}
+var pvToken=0;
 function openPosterViewer(src,title,opts){
   if(!src)return;
   posterViewerSrc=src;posterViewerTitle=title||"";
   pvImg.alt=(title||"")+" 海报大图";
-  pvImg.onerror=function(){pvImg.onerror=null;posterImgError(pvImg);};
   pvImg.dataset.fbTitle=title||"";delete pvImg.dataset.fb;
-  if(pvImg.getAttribute("src")!==src)pvImg.src=src;
+  var token=++pvToken;
+  var titleEl=posterViewer.querySelector(".pv-title");
+  /* 立即清掉上一张：先藏旧图、显示片名占位，新图预加载好了再淡入，
+     绝不让旧海报占位几秒。有已缓存的小图先顶上，大图好了无缝换。 */
+  pvImg.classList.remove("loaded");
+  if(titleEl){titleEl.textContent=title||"";titleEl.style.display="flex";}
+  pvImg.onerror=function(){pvImg.onerror=null;
+    if(token===pvToken){pvImg.classList.add("loaded");if(titleEl)titleEl.style.display="none";}
+    posterImgError(pvImg);};
+  function show(url){
+    if(token!==pvToken)return;
+    if(pvImg.getAttribute("src")!==url)pvImg.src=url;
+    pvImg.classList.add("loaded");
+    if(titleEl)titleEl.style.display="none";
+  }
+  if(pvImg.getAttribute("src")===src&&pvImg.complete&&pvImg.naturalWidth){
+    show(src);
+  }else{
+    var thumb=opts&&opts.thumb;
+    if(thumb&&thumb!==src){
+      var t=new Image();t.referrerPolicy="no-referrer";
+      t.onload=function(){if(pvImg.getAttribute("src")!==src)show(thumb);};
+      t.src=thumb;
+      if(t.complete&&t.naturalWidth)show(thumb);
+    }
+    var pre=new Image();pre.referrerPolicy="no-referrer";
+    pre.onload=function(){show(src);};
+    pre.onerror=function(){show(src);};
+    pre.src=src;
+    if(pre.complete&&pre.naturalWidth)show(src);
+  }
   pvReset(false);
   posterViewer.classList.add("show");posterViewerOpen=true;pvClosing=false;
   document.body.style.overflow="hidden";
   if(!opts||!opts.skipHistory)commitNav("push");
 }
 function closePosterViewerDirect(){
+  pvToken++;
   posterViewer.classList.remove("show");posterViewerOpen=false;pvClosing=false;
   pvPointers={};pvPinch=null;pvPan=null;pvTap=null;
   if(!currentSheet)document.body.style.overflow="";
@@ -3974,6 +4021,11 @@ viewEl.addEventListener("click",function(e){
   if(card)openDetail(card.dataset.open,card.dataset.list,
     {displayRank:card.dataset.rank?parseInt(card.dataset.rank,10):null});
 });
+viewEl.addEventListener("pointerdown",function(e){
+  var card=e.target.closest("[data-open]");if(!card)return;
+  var it=findItem(card.dataset.open,card.dataset.list);if(!it)return;
+  if(it.backdropPath){var b=new Image();b.referrerPolicy="no-referrer";b.src=posterUrl(it.backdropPath,"w780");}
+},{passive:true});
 viewEl.addEventListener("keydown",function(e){
   if(e.key!=="Enter")return;var card=e.target.closest("[data-open]");
   if(card)openDetail(card.dataset.open,card.dataset.list,
@@ -3981,7 +4033,7 @@ viewEl.addEventListener("keydown",function(e){
 });
 sheet.addEventListener("click",function(e){
   var pz=e.target.closest("[data-poster-zoom]");
-  if(pz){openPosterViewer(pz.dataset.posterZoom,pz.dataset.posterTitle);return;}
+  if(pz){openPosterViewer(pz.dataset.posterZoom,pz.dataset.posterTitle,{thumb:pz.dataset.posterThumb});return;}
   if(e.target.closest("[data-sheet-back]")||e.target.closest("[data-sheet-close]")){requestCloseSheets();return;}
   var b=e.target.closest("[data-sheet-fav]");if(b)toggleFav(b.dataset.sheetFav,"");
 });

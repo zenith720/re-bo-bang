@@ -1550,8 +1550,8 @@ function buildData(d){
     {sub:"全平台电视剧热度榜，按热度从高到低排 · 含仍在热播的老剧，看卡片年份分辨",src:"骨朵",updated:d.guduo&&d.guduo.last_updated,color:"#f5f5f7"});
   var qqUpd=d.qq&&d.qq.updatedAt;
   var ownLists=(d.own&&d.own.lists)||{}, ownUpd=d.own&&d.own.updatedAt;
-  /* 平台热度榜：优先自有采集 data/platform-rank.json（每类封顶 30 条，平台返回顺序原样，
-     keepOrder 不按 TMDB popularity 重排）；自有数据缺失的类回退看点源，同样封顶 30、保序。 */
+  /* 平台热度榜：优先自有采集 data/platform-rank.json（每类拉满封顶 200 条，平台返回顺序原样，
+     keepOrder 不按 TMDB popularity 重排）；自有数据缺失的类回退看点源保序。 */
   /* 年份互补：自有榜与看点源按标题对齐，哪边缺 year/releaseDate 就从另一边补，
      避免某一源缺年份时卡片显示「—」（优酷看点源不带年份，曾因此全区无年份） */
   function enrichYear(items,donors){
@@ -1571,18 +1571,18 @@ function buildData(d){
   }
   function platList(id,title,src,kind,fallback){
     var raw=ownLists[id]||[];
-    var fb=(fallback||[]).slice(0,30);
-    var items=raw.slice(0,30).map(function(x){
+    var fb=(fallback||[]).slice(0,200);
+    var items=raw.slice(0,200).map(function(x){
         var it=norm(x,PLAT[src].name,CH_KIND[kind]||KIND_LABEL[kind]);
         notePlatform(it,PLAT[src].name);
         (x.alsoOn||[]).forEach(function(o){if(PLAT[o])notePlatform(it,PLAT[o].name);});
         return it;});
     enrichYear(items,fb);
-    /* 自有榜不足 30 时用看点源同平台同类条目按原序补位去重，补满 30 */
-    if(items.length<30){
+    /* 自有榜不足 200 时用看点源同平台同类条目按原序补位去重，尽量拉满 */
+    if(items.length<200){
       var seenT={};items.forEach(function(it){seenT[it.title]=1;});
       fb.forEach(function(it){
-        if(items.length>=30||seenT[it.title])return;
+        if(items.length>=200||seenT[it.title])return;
         seenT[it.title]=1;items.push(it);});
     }
     addList(id,title,null,items,{sub:title,src:raw.length?"平台热度榜":"平台看点源",
@@ -1651,6 +1651,11 @@ function buildData(d){
   var qqAnimeAll=(qqCh.anime||[]).map(function(x){var it=norm(x,PLAT[x.source]?PLAT[x.source].name:"","动漫");
     if(PLAT[x.source])notePlatform(it,PLAT[x.source].name);return it;});
   var merged=dedupe(guduoAnime.concat(qqAnimeAll));
+  /* 国创拉满：再并入各平台动漫榜条目（去重），顺序由热度重排统一处理 */
+  ["bili-anime","qq-anime","iq-anime","yk-anime"].forEach(function(id){if(LISTS[id])merged=dedupe(merged.concat(LISTS[id].items));});
+  merged=merged.map(function(it,i){return {it:it,i:i};}).sort(function(a,b){
+    var pa=a.it.popularity||0,pb=b.it.popularity||0;if(pb!==pa)return pb-pa;return a.i-b.i;
+  }).map(function(x){return x.it;}).slice(0,200);
   addList("guochuang","国创动漫","anime",merged,
     {sub:"国产动画，按热度从高到低排 · 凡人修仙传、仙逆、火旺、牧神记都在这里（骨朵动漫打底，腾讯/爱奇艺/优酷/B站国创补齐去重）",
      src:"骨朵 + 平台看点源",updated:d.guduo&&d.guduo.last_updated,color:PLAT.bili.color});
@@ -1670,12 +1675,12 @@ function buildData(d){
   [["netflix","netflix"],["hbo","hbo-max"],["disney","disney"],["prime","amazon-prime"],["apple","apple-tv"],["paramount","paramount-plus"]].forEach(function(pair){
     var key=pair[0],slug=pair[1],p=plats[slug];
     ["tv","movies"].forEach(function(kind){
-      /* 优先自有采集海外榜：全球 Top10 原样 + 各国榜积分续排至 30；
+      /* 优先自有采集海外榜：全球 Top10 原样 + 各国榜积分续排，去重总量全给；
          自有数据缺失时回退 FlixPatrol 全球 Top10 */
       var own=ownLists[key+"-"+kind]||[];
       var arr=own.length?own:((p&&p.charts&&p.charts[kind])||[]);
       addList(key+"-"+kind,PLAT[key].name+"·"+(kind==="tv"?"电视剧":"电影"),null,
-        plain(arr.slice(0,30),PLAT[key].name,kind==="tv"?"剧集":"电影"),
+        plain(arr.slice(0,200),PLAT[key].name,kind==="tv"?"剧集":"电影"),
         {sub:PLAT[key].name+"·"+(kind==="tv"?"电视剧":"电影"),
          src:"FlixPatrol",keepOrder:true,updated:own.length?ownUpd:(d.flix&&d.flix.updatedAt),color:PLAT[key].color});
     });
@@ -1688,7 +1693,7 @@ function buildData(d){
   addList("douban-kr","豆瓣韩剧","overseas",plain(d.douban&&d.douban.tv_korean,"","剧集"),
     {sub:"豆瓣热门韩剧 · 含老剧",src:"豆瓣",updated:d.douban&&d.douban.last_updated,color:"#f5f5f7"});
 
-  /* 不足 30 的综合/豆瓣榜用同类榜条目补位去重（原榜顺序在前，补位在后，
+  /* 综合/豆瓣榜用同类榜条目补位去重拉满（原榜顺序在前，补位在后，
      随后统一按热度重排重编号）；地区榜（美剧/日剧/韩剧）不跨地区凑数 */
   function topUp(id,donorIds,cap){
     var L=LISTS[id];if(!L||L.items.length>=cap)return;
@@ -1701,12 +1706,14 @@ function buildData(d){
         L.items.push(Object.assign({},it));});
     });
   }
-  topUp("guduo-show",["douban-show","qq-show","iq-show","mgtv-show"],30);
-  topUp("guduo-movie",["qq-movie","iq-movie","yk-movie","mgtv-movie","bili-movie"],30);
-  topUp("douban-show",["guduo-show","qq-show","iq-show","mgtv-show"],30);
-  topUp("douban-doc",["bili-doc","mgtv-doc"],30);
-  topUp("douban-anime",["bangumi","guochuang"],30);
-  topUp("guochuang",["bili-anime","qq-anime","iq-anime","yk-anime"],30);
+  topUp("guduo-tv",["douban-tv","qq-tv","iq-tv","yk-tv","mgtv-tv"],200);
+  topUp("douban-cn",["qq-tv","iq-tv","yk-tv","mgtv-tv"],200);
+  topUp("guduo-show",["douban-show","qq-show","iq-show","mgtv-show"],200);
+  topUp("guduo-movie",["qq-movie","iq-movie","yk-movie","mgtv-movie","bili-movie"],200);
+  topUp("douban-show",["guduo-show","qq-show","iq-show","mgtv-show"],200);
+  topUp("douban-doc",["bili-doc","mgtv-doc"],200);
+  topUp("douban-anime",["bangumi","guochuang"],200);
+  topUp("guochuang",["bili-anime","qq-anime","iq-anime","yk-anime"],200);
 
   /* 全局补全：同一部剧在别的榜有简介/集数/日期时补上 */
   var enrich={};
@@ -2241,7 +2248,7 @@ function listHTML(list){
   var allItems=ratingFilter(list.items).slice().sort(function(a,b){return a.rank-b.rank;});
   if(!allItems.length)return emptyHTML("没有 8 分以上的","这个榜当前没有达到 8 分的")
     +'<div style="text-align:center;margin-top:14px"><button class="chip" data-rating8>关闭筛选看全部</button></div>';
-  var shown=Math.min(allItems.length,LIST_SHOWN[list.id]||30);
+  var shown=Math.min(allItems.length,LIST_SHOWN[list.id]||60);
   var items=allItems.slice(0,shown);
   var podium=items.slice(0,3),rest=items.slice(3);
   /* 显示名次按最终列表位置连续编号：筛选/截取后也不跳号缺号 */
@@ -3985,7 +3992,7 @@ viewEl.addEventListener("click",function(e){
     render();commitNav("push",0);window.scrollTo({top:0});return;
   }
   var ml=e.target.closest("[data-more-list]");
-  if(ml){var lid=ml.dataset.moreList;LIST_SHOWN[lid]=(LIST_SHOWN[lid]||30)+30;render();return;}
+  if(ml){var lid=ml.dataset.moreList;LIST_SHOWN[lid]=(LIST_SHOWN[lid]||60)+60;render();return;}
   var szc=e.target.closest("[data-szcat]");
     if(szc){state.szCat=szc.dataset.szcat;persistState();
       var sy=window.scrollY;render();

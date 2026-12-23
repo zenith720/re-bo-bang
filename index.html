@@ -1823,22 +1823,24 @@ function ratingChipHTML(items){
   return '<button class="chip rating-chip'+(state.rating8?" on":"")+'" data-rating8 aria-pressed="'+(!!state.rating8)+'">★ 8分以上</button>';
 }
 /* Trakt 已看集合：TMDB 编号 + 中文名，榜单卡片打勾用 */
-var _watchedSet=null,_watchedSetAt=0;
+var _watchedSet=null,_watchedSetKey="";
 function watchedSet(){
-  if(_watchedSet&&Date.now()-_watchedSetAt<30000)return _watchedSet;
   var data=traktData;
   if(!data){var c=traktCacheRead();if(c)data=c.data;}
+  var cacheKey=data?(data.fetchedAt||0)+":"+Object.keys(data.entities||{}).length:"";
+  if(_watchedSet&&cacheKey===_watchedSetKey)return _watchedSet;
   var tmdb={},titles={};
   if(data&&data.entities){
     Object.keys(data.entities).forEach(function(k){
       var e=data.entities[k];
       if(e.tmdbId)tmdb[e.tmdbId]=1;
       if(e.zh)titles[e.zh]=1;
+      if(e.title)titles[e.title]=1;
       if(e.originalTitle)titles[e.originalTitle]=1;
     });
   }
   _watchedSet={tmdb:tmdb,titles:titles,has:!!(data&&data.entities)};
-  _watchedSetAt=Date.now();
+  _watchedSetKey=cacheKey;
   return _watchedSet;
 }
 function isWatched(it){
@@ -2435,30 +2437,43 @@ function traktCacheRead(){
     if(c&&c.user===traktUser()&&c.data&&c.data.entities)return c;}catch(e){}
   return null;
 }
-function traktFetch(path,client){
+function traktFetch(path,client,timeoutMs){
   function attempt(){
+    var ctrl=("AbortController" in window)?new AbortController():null;
+    var timer=ctrl?setTimeout(function(){ctrl.abort();},timeoutMs||9000):null;
     return fetch("https://api.trakt.tv"+path,{headers:{
       "Content-Type":"application/json","trakt-api-version":"2","trakt-api-key":client
-    }}).then(function(r){
+    },signal:ctrl?ctrl.signal:undefined}).then(function(r){
+      if(timer)clearTimeout(timer);
       if(r.status===204)return null;
       if(!r.ok){var e=new Error("HTTP "+r.status);e.status=r.status;throw e;}
       return r.json();
-    });
+    },function(err){if(timer)clearTimeout(timer);throw err;});
   }
   return attempt().catch(function(err){
-    if(err&&err.status&&err.status<429)throw err;
-    return new Promise(function(resolve){setTimeout(resolve,700);}).then(attempt);
+    /* 超时/限流/4xx 不重试，避免刷新越等越久 */
+    if(err&&(err.name==="AbortError"||(err.status&&err.status<=429)))throw err;
+    return new Promise(function(resolve){setTimeout(resolve,400);}).then(attempt);
   });
 }
 function runChunked(fns,size){
-  var results=[],i=0;
-  function next(){
-    if(i>=fns.length)return Promise.resolve(results);
-    var batch=fns.slice(i,i+size);i+=size;
-    return Promise.allSettled(batch.map(function(fn){return fn();}))
-      .then(function(rs){results=results.concat(rs);return next();});
-  }
-  return next();
+  /* 并发池：谁先完成谁先补位，不等整批最慢的那个 */
+  var results=new Array(fns.length),i=0,active=0;
+  return new Promise(function(resolve){
+    function pump(){
+      if(i>=fns.length&&active===0){resolve(results);return;}
+      while(active<size&&i<fns.length){
+        (function(idx){
+          active++;
+          Promise.resolve().then(fns[idx]).then(
+            function(v){results[idx]={status:"fulfilled",value:v};},
+            function(e){results[idx]={status:"rejected",reason:e};}
+          ).then(function(){active--;pump();});
+        })(i++);
+      }
+    }
+    pump();
+  });
 }
 function hasCJK(t){return /[\u3400-\u9fff]/.test(String(t||""));}
 function pickZhTitle(list){
@@ -2574,75 +2589,105 @@ function loadTrakt(){
       var e=entOf("movie",m.movie);
       return {key:e?e.key:"",plays:m.plays||1,lastWatched:m.last_watched_at||""};
     }).filter(function(m){return m.key;});
-    /* 追剧日历：连载中的剧拉下一集 */
+    /* 先用缓存中文名立刻出结果，榜单绿勾同步更新；日历/译名后台补 */
+    var zhCache=traktZhCache(),zhDirty=false;
+    Object.keys(entities).forEach(function(k){
+      var e=entities[k];
+      if(!e.zh&&zhCache[e.key]&&zhCache[e.key]!=="\u0000")e.zh=zhCache[e.key];
+    });
+    history.forEach(function(h){
+      var jk="ep:"+h.key+":"+(h.season||1)+":"+h.number;
+      if(!h.epZh&&zhCache[jk]&&zhCache[jk]!=="\u0000")h.epZh=zhCache[jk];
+    });
+    var calendar=(traktData&&traktData.calendar)||[];
+    function publish(done){
+      _watchedSet=null;_watchedSetKey="";
+      traktData={stats:stats,entities:entities,history:history,watched:watched,
+        movies:movies,calendar:calendar,fetchedAt:Date.now()};
+      if(done)traktLoading=false;
+      try{localStorage.setItem("rb-trakt-cache-v2",
+        JSON.stringify({t:Date.now(),user:user,data:traktData}));}catch(e){}
+      if(!state.query.trim()){
+        var sy=window.scrollY;
+        render();
+        if(Math.abs(window.scrollY-sy)>2)window.scrollTo({top:sy});
+      }
+    }
+    publish(false);
+    /* 追剧日历：连载中的剧拉下一集（与译名并行，不挡首屏） */
     var calTargets=watched.filter(function(w){
       var e=entities[w.key];
       return e&&(e.slug||e.traktId)&&e.status!=="ended"&&e.status!=="canceled"&&e.status!=="released";
     }).slice(0,14);
-    runChunked(calTargets.map(function(w){
+    var calPromise=runChunked(calTargets.map(function(w){
       return function(){
       var e=entities[w.key];
-      return traktFetch("/shows/"+encodeURIComponent(e.slug||e.traktId)+"/next_episode?extended=full",client)
+      return traktFetch("/shows/"+encodeURIComponent(e.slug||e.traktId)+"/next_episode?extended=full",client,6000)
         .then(function(ep){
           return ep?{key:w.key,season:ep.season,number:ep.number,epTitle:ep.title||"",
             epZh:hasCJK(ep.original_title)?ep.original_title:"",
             firstAired:ep.first_aired||"",seen:w.seen,aired:e.aired}:null;
         });
       };
-    }),6).then(function(calRes){
-      var calendar=calRes.filter(function(r){return r.status==="fulfilled"&&r.value;})
+    }),10).then(function(calRes){
+      calendar=calRes.filter(function(r){return r.status==="fulfilled"&&r.value;})
         .map(function(r){return r.value;})
         .filter(function(x){return x.firstAired;})
         .sort(function(a,b){return String(a.firstAired).localeCompare(String(b.firstAired));});
-      /* 中文名：Trakt 中文译名（简体优先），结果缓存本机，下次秒显 */
-      var zhCache=traktZhCache(),zhDirty=false;
-      var entJobs=Object.keys(entities).map(function(k){return entities[k];})
-        .filter(function(e){return !e.zh&&(e.slug||e.traktId);}).slice(0,36);
-      entJobs.forEach(function(e){
-        if(zhCache[e.key])e.zh=zhCache[e.key];
-      });
-      var epJobs=[],epSeen={};
-      history.concat(calendar).forEach(function(h){
-        if(h.epZh||h.number==null)return;
-        var e=entities[h.key];if(!e||!(e.slug||e.traktId))return;
+      calendar.forEach(function(h){
         var jk="ep:"+h.key+":"+(h.season||1)+":"+h.number;
-        if(epSeen[jk])return;epSeen[jk]=1;
-        if(zhCache[jk]){h.epZh=zhCache[jk];return;}
-        epJobs.push({h:h,e:e,jk:jk});
+        if(!h.epZh&&zhCache[jk]&&zhCache[jk]!=="\u0000")h.epZh=zhCache[jk];
       });
-      /* 同一集在历史里出现多次时，译名回填到每一条 */
-      function fillEpZh(jk,zh){
-        history.concat(calendar).forEach(function(h){
-          if("ep:"+h.key+":"+(h.season||1)+":"+h.number===jk)h.epZh=zh;
-        });
-      }
-      var jobs=[];
-      entJobs.filter(function(e){return !e.zh;}).forEach(function(e){
-        jobs.push(function(){return traktFetch("/"+(e.kind==="movie"?"movies":"shows")+"/"
-          +encodeURIComponent(e.slug||e.traktId)+"/translations/zh",client)
-          .then(function(list){
-            var zh=pickZhTitle(list);
-            if(zh){e.zh=zh;zhCache[e.key]=zh;zhDirty=true;}
-          }).catch(function(){});});
+    });
+    /* 中文名：优先最近看的，跳过本站已有中文名的；无译名也缓存，避免每次重查 */
+    var siteMap=traktSiteMap();
+    var prio=[],prioSeen={};
+    history.concat(watched,movies).forEach(function(x){
+      if(x.key&&!prioSeen[x.key]){prioSeen[x.key]=1;prio.push(x.key);}
+    });
+    var entJobs=prio.map(function(k){return entities[k];}).filter(function(e){
+      if(!e||e.zh||!(e.slug||e.traktId))return false;
+      if(zhCache[e.key]==="\u0000")return false;
+      var site=e.tmdbId&&(siteMap.byTmdb[e.tmdbId+"-"+(e.kind==="movie"?"movie":"tv")]
+        ||siteMap.byTmdb[e.tmdbId+"-tv"]||siteMap.byTmdb[e.tmdbId+"-movie"]);
+      if(site&&hasCJK(site.title)){e.zh=site.title;return false;}
+      return true;
+    }).slice(0,36);
+    var epJobs=[],epSeen={};
+    history.forEach(function(h){
+      if(h.epZh||h.number==null)return;
+      var e=entities[h.key];if(!e||!(e.slug||e.traktId))return;
+      var jk="ep:"+h.key+":"+(h.season||1)+":"+h.number;
+      if(epSeen[jk]||zhCache[jk]==="\u0000")return;epSeen[jk]=1;
+      epJobs.push({h:h,e:e,jk:jk});
+    });
+    function fillEpZh(jk,zh){
+      history.concat(calendar).forEach(function(h){
+        if("ep:"+h.key+":"+(h.season||1)+":"+h.number===jk)h.epZh=zh;
       });
-      epJobs.slice(0,36).forEach(function(j){
-        jobs.push(function(){return traktFetch("/shows/"+encodeURIComponent(j.e.slug||j.e.traktId)
-          +"/seasons/"+(j.h.season||1)+"/episodes/"+j.h.number+"/translations/zh",client)
-          .then(function(list){
-            var zh=pickZhTitle(list);
-            if(zh){fillEpZh(j.jk,zh);zhCache[j.jk]=zh;zhDirty=true;}
-          }).catch(function(){});});
-      });
-      runChunked(jobs,6).then(function(){
-        if(zhDirty)traktZhCacheSave(zhCache);
-        _watchedSet=null;
-        traktData={stats:stats,entities:entities,history:history,watched:watched,
-          movies:movies,calendar:calendar,fetchedAt:Date.now()};
-        traktLoading=false;
-        try{localStorage.setItem("rb-trakt-cache-v2",
-          JSON.stringify({t:Date.now(),user:user,data:traktData}));}catch(e){}
-        if(state.view==="trakt"&&!state.query.trim())renderTrakt();
-      });
+    }
+    var jobs=[];
+    entJobs.forEach(function(e){
+      jobs.push(function(){return traktFetch("/"+(e.kind==="movie"?"movies":"shows")+"/"
+        +encodeURIComponent(e.slug||e.traktId)+"/translations/zh",client,6000)
+        .then(function(list){
+          var zh=pickZhTitle(list);
+          zhCache[e.key]=zh||"\u0000";zhDirty=true;
+          if(zh)e.zh=zh;
+        }).catch(function(){});});
+    });
+    epJobs.slice(0,24).forEach(function(j){
+      jobs.push(function(){return traktFetch("/shows/"+encodeURIComponent(j.e.slug||j.e.traktId)
+        +"/seasons/"+(j.h.season||1)+"/episodes/"+j.h.number+"/translations/zh",client,6000)
+        .then(function(list){
+          var zh=pickZhTitle(list);
+          zhCache[j.jk]=zh||"\u0000";zhDirty=true;
+          if(zh)fillEpZh(j.jk,zh);
+        }).catch(function(){});});
+    });
+    Promise.allSettled([calPromise,runChunked(jobs,10)]).then(function(){
+      if(zhDirty)traktZhCacheSave(zhCache);
+      publish(true);
     });
   });
 }
@@ -2713,7 +2758,8 @@ function renderTrakt(){
     if(!user||!client){
       if(!traktError&&!traktSettingsOpen)html+='<div class="trakt-state">还没绑定 Trakt。点右上角齿轮，填用户名和 client_id 保存一次，之后自动拉观看记录（只存这台设备的浏览器）。'
         +'<br><button class="trakt-refresh" data-trakt-settings style="margin-top:12px">打开设置填写</button></div>';
-    }else if(!traktError)html+='<div class="trakt-state">正在拉取观看记录…</div>';
+    }else if(!traktError)html+='<div class="trakt-state">正在拉取观看记录…</div>'
+      +'<div class="skel-grid">'+new Array(7).join('<div class="skel"></div>')+'<div class="skel"></div></div>';
     setViewHTML(html);
     if(client&&user&&!traktAutoTried){traktAutoTried=true;loadTrakt();}
     return;
